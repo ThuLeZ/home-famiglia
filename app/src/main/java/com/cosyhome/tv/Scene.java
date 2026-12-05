@@ -298,6 +298,19 @@ final class Scene {
         c.restore();
     }
 
+    /**
+     * A painted surface for a layer of land: soft dabs a shade lighter and darker than its colour,
+     * finer for far layers ({@code size} small), then grain. Seeded, so each still is the same.
+     */
+    void texture(Canvas c, Path shape, RectF area, int color, int seed, float size) {
+        Random r = new Random(seed);
+        int n = (int) (area.width() * area.height() / (size * size * 9));
+        dabs(c, r, shape, area, Math.min(n, 4000), new int[]{
+                alpha(mix(color, 0xFF000000, 0.1f), 0.5f), alpha(mix(color, 0xFFFFFFFF, 0.08f), 0.45f),
+                alpha(mix(color, 0xFF3A5030, 0.1f), 0.35f)}, size * 0.5f, size);
+        grain(c, shape, 0.28f);
+    }
+
     /** Short strokes at an angle over {@code area} inside {@code clip}: rock strata, waves, grass. */
     void strokes(Canvas c, Random r, Path clip, RectF area, int n, int[] colors, float len, float width, float angle) {
         c.save();

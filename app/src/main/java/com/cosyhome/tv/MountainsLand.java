@@ -3,7 +3,10 @@ package com.cosyhome.tv;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Path;
+import android.graphics.RectF;
 import android.graphics.Shader;
+
+import java.util.Random;
 
 /**
  * Mountains, Alps and Dolomites: two ranges of rocky peaks with snow that grows in winter, a fir
@@ -95,13 +98,25 @@ final class MountainsLand extends Land {
         // The fir forest on the lower slopes, its edge a row of spires.
         int forestColor = s.hazed(Scene.mix(pal.h3, 0xFF14281E, s.snowy() ? 0.3f : 0.55f), 0.22f);
         if (s.season == Season.CHRISTMAS) forestColor = s.hazed(Scene.mix(pal.h3, 0xFF2A3A34, 0.5f), 0.2f);
+        // A second, paler row of firs behind the forest's edge, for depth.
+        for (int i = 0; i < 90; i++) {
+            float x = i * 22 + 7 * (float) Math.sin(i * 1.3f);
+            s.fir(c, x, forestTop(x) - 4, 24 + 10 * (float) Math.abs(Math.sin(i * 2.1f)), s.hazed(forestColor, 0.25f));
+        }
         s.hill(c, forest, forestColor, 560, 700);
+        s.texture(c, forest, new RectF(0, 560, 1920, 720), forestColor, 21, 5);
         for (int i = 0; i < 74; i++) {
             float x = i * 26 + 9 * (float) Math.sin(i * 2.3f);
             s.fir(c, x, forestTop(x) + 8, 36 + 14 * (float) Math.abs(Math.sin(i * 1.7f)), forestColor);
         }
 
         s.hill(c, meadow, pal.h1, 660, 800);
+        s.texture(c, meadow, new RectF(0, 650, 1920, 820), pal.h1, 22, 7);
+        if (s.season == Season.SPRING || s.season == Season.SUMMER) {
+            // Wild flowers in the meadow.
+            s.dabs(c, new Random(23), meadow, new RectF(0, 670, 1920, 800), 260,
+                    new int[]{s.lit(0xFFFFFFFF), s.lit(0xFFF2D24A), s.lit(0xFFB07CD0)}, 1f, 1.8f);
+        }
         float b = meadowTop(CHALET_X + CHALET_W / 2) + 6;
         s.houseGlow(c, CHALET_X + CHALET_W / 2, b - 30, 160);
         int fir = Scene.mix(pal.h3, 0xFF10241A, s.night() ? 0.3f : 0.6f);
@@ -114,8 +129,11 @@ final class MountainsLand extends Land {
         s.fir(c, 270, meadowTop(270) + 12, 56, fir);
         guests(s, c, 1760, meadowTop(1760) + 10, 0.9f);
 
-        s.hill(c, pasture, Scene.mix(pal.h2, pal.h3, 0.15f), 770, 960);
+        int pastureColor = Scene.mix(pal.h2, pal.h3, 0.15f);
+        s.hill(c, pasture, pastureColor, 770, 960);
+        s.texture(c, pasture, new RectF(0, 760, 1920, 980), pastureColor, 24, 9);
         s.hill(c, front, pal.h3, 900, 1080);
+        s.texture(c, front, new RectF(0, 890, 1920, 1100), pal.h3, 25, 12);
     }
 
     /** A range of peaks: rock shaded from left to right, snow down from every top. */
@@ -124,6 +142,11 @@ final class MountainsLand extends Land {
                 Scene.mix(rock, 0xFF000000, 0.1f)}, null, Shader.TileMode.CLAMP));
         c.drawPath(shape, s.paint);
         s.paint.setShader(null);
+        // Gullies and ledges down the rock faces.
+        Random r = new Random(pts.length + (int) pts[1]);
+        s.strokes(c, r, shape, new RectF(0, 220, Scene.W, 560), 420,
+                new int[]{Scene.alpha(Scene.mix(rock, 0xFF000000, 0.25f), 0.45f),
+                        Scene.alpha(Scene.mix(rock, 0xFFFFFFFF, 0.15f), 0.35f)}, 22, 1.6f, 1.35f);
         for (int i = 2; i < pts.length - 2; i += 2) {
             float y = pts[i + 1];
             if (y >= pts[i - 1] || y >= pts[i + 3]) continue;
@@ -142,7 +165,15 @@ final class MountainsLand extends Land {
             cap.lineTo(l2x, l2y);
             cap.close();
             s.fill(c, cap, snow);
+            // The shaded side of the snow.
+            Path shade = new Path();
+            shade.moveTo(tx, y);
+            shade.lineTo(r2x, r2y);
+            shade.lineTo(tx + (r2x - tx) * 0.55f, y + depth * 0.62f);
+            shade.close();
+            s.fill(c, shade, Scene.alpha(Scene.mix(snow, 0xFF6A80A0, 0.5f), 0.45f));
         }
+        s.grain(c, shape, 0.3f);
     }
 
     /** A wooden chalet on a stone base, a steep shingled gable with deep eaves, a balcony. */

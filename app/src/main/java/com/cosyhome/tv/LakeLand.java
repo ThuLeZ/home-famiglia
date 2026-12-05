@@ -4,7 +4,10 @@ import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.RectF;
 import android.graphics.Shader;
+
+import java.util.Random;
 
 /**
  * A lake between mountains, Como or Garda style: wooded slopes falling into still water that mirrors
@@ -102,6 +105,16 @@ final class LakeLand extends Land {
         s.paint.setShader(null);
 
         mountains(s, c, peaks, snow, woodsFar, woodsNear);
+        // The surface of the water: fine strokes, closer together towards the far shore.
+        Random waves = new Random(44);
+        int light = Scene.alpha(Scene.mix(pal.s3, 0xFFFFFFFF, 0.3f), 0.3f);
+        int dark = Scene.alpha(Scene.mix(deep, 0xFF000000, 0.3f), 0.3f);
+        for (int i = 0; i < 700; i++) {
+            float d = waves.nextFloat();
+            float y = WATER + 2 + d * d * (SHORE - WATER), len = 6 + d * 40, x = waves.nextFloat() * Scene.W;
+            s.paint.setColor(waves.nextBoolean() ? light : dark);
+            c.drawRect(x, y, x + len, y + 0.8f + d * 1.5f, s.paint);
+        }
 
         // The village on its strip of shore.
         s.hill(c, shore, Scene.mix(pal.h2, pal.h3, 0.3f), VILLAGE_BASE - 8, VILLAGE_BASE + 40);
@@ -113,8 +126,11 @@ final class LakeLand extends Land {
         s.cypress(c, 1566, VILLAGE_BASE + 2, 48, cypress);
         guests(s, c, 1600, VILLAGE_BASE + 4, 0.55f);
 
-        s.hill(c, meadow, Scene.mix(pal.h1, pal.h2, 0.4f), 760, 940);
+        int meadowColor = Scene.mix(pal.h1, pal.h2, 0.4f);
+        s.hill(c, meadow, meadowColor, 760, 940);
+        s.texture(c, meadow, new RectF(0, 750, 1920, 960), meadowColor, 45, 8);
         s.hill(c, front, pal.h3, 890, 1080);
+        s.texture(c, front, new RectF(0, 880, 1920, 1100), pal.h3, 46, 12);
     }
 
     /** The mountains, down to the water's edge and no further: the water is already there below it. */
@@ -135,8 +151,12 @@ final class LakeLand extends Land {
             cap.close();
             s.fill(c, cap, s.hazed(snow, 0.4f));
         }
+        s.strokes(c, new Random(41), farPeaks, new RectF(540, 440, 1300, 640), 160,
+                new int[]{Scene.alpha(Scene.mix(peaks, 0xFF000000, 0.2f), 0.4f)}, 18, 1.4f, 1.3f);
         s.hill(c, left, woodsFar, 330, 660);
+        s.texture(c, left, new RectF(0, 320, 780, 660), woodsFar, 42, 5);
         s.hill(c, right, woodsNear, 360, 660);
+        s.texture(c, right, new RectF(1100, 350, 1920, 660), woodsNear, 43, 6);
         c.restore();
     }
 

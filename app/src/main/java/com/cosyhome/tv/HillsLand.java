@@ -2,6 +2,9 @@ package com.cosyhome.tv;
 
 import android.graphics.Canvas;
 import android.graphics.Path;
+import android.graphics.RectF;
+
+import java.util.Random;
 
 /**
  * Rolling hills, Tuscan style: ridges fading into the sky, an avenue of cypresses up to a farmhouse
@@ -59,7 +62,10 @@ final class HillsLand extends Land {
         int mountain = Scene.mix(pal.h1, haze, 0.62f), l1 = Scene.mix(pal.h1, haze, 0.3f), l2 = pal.h1,
                 l3 = Scene.mix(pal.h2, pal.h3, 0.15f), l4 = pal.h3;
         s.hill(c, mountains, mountain, 560, 720);
+        s.texture(c, mountains, new RectF(0, 540, 1920, 720), mountain, 1, 3);
         s.hill(c, far, l1, 615, 760);
+        patchwork(s, c, l1);
+        s.texture(c, far, new RectF(0, 600, 1920, 780), l1, 2, 4);
         int cypress = Scene.mix(pal.h3, 0xFF0E1A12, s.night() ? 0.3f : 0.55f);
         int farCypress = Scene.mix(cypress, haze, 0.45f);
         s.cypress(c, 404, 634, 34, farCypress);
@@ -69,6 +75,8 @@ final class HillsLand extends Land {
         s.cypress(c, 1024, 632, 38, farCypress);
 
         s.hill(c, mid, l2, 680, 820);
+        s.texture(c, mid, new RectF(0, 670, 1920, 860), l2, 3, 6);
+        olives(s, c, l2);
         s.houseGlow(c, HOUSE_X + 70, HOUSE_BASE - 20, 170);
         // The white road winding up through the avenue.
         Path road = new Path();
@@ -92,8 +100,64 @@ final class HillsLand extends Land {
         guests(s, c, 1780, 720, 1f);
 
         s.hill(c, near, l3, 790, 980);
+        s.texture(c, near, new RectF(0, 780, 1920, 1000), l3, 4, 9);
         s.rows(c, near, Scene.mix(l3, pal.h3, 0.5f), 0.22f);
+        bales(s, c);
         s.hill(c, front, l4, 910, 1080);
+        s.texture(c, front, new RectF(0, 890, 1920, 1100), l4, 5, 12);
+    }
+
+    /** Fields on the far ridge in different crops, Val d'Orcia style, softened by the haze. */
+    private void patchwork(Scene s, Canvas c, int base) {
+        if (s.season == Season.HALLOWEEN) return;
+        int[] crops = s.snowy() ? new int[]{0xFFE8EEF2, 0xFFD8E0E6} : s.season == Season.SUMMER || s.season == Season.AUTUMN
+                ? new int[]{0xFFD8B866, 0xFFB89A5A, 0xFF9AA060} : new int[]{0xFF9CC46A, 0xFFC4D07A, 0xFF7EAA58};
+        c.save();
+        c.clipPath(far);
+        Random r = new Random(9);
+        for (int i = 0; i < 14; i++) {
+            float x = i * 140 + r.nextFloat() * 40, w = 110 + r.nextFloat() * 90, y = 640 + r.nextFloat() * 40;
+            Path p = new Path();
+            p.moveTo(x, y + 30);
+            p.lineTo(x + w * 0.2f, y - 10 - r.nextFloat() * 20);
+            p.lineTo(x + w, y - 4);
+            p.lineTo(x + w * 0.9f, y + 50);
+            p.close();
+            s.fill(c, p, Scene.alpha(s.hazed(s.lit(crops[r.nextInt(crops.length)]), 0.4f), 0.55f));
+        }
+        c.restore();
+    }
+
+    /** An olive grove on the middle slope: rows of small grey-green crowns. */
+    private void olives(Scene s, Canvas c, int ground) {
+        if (s.season == Season.HALLOWEEN) return;
+        int olive = s.lit(s.snowy() ? 0xFF8A9488 : 0xFF7E8E66);
+        Random r = new Random(13);
+        // Three staggered rows, the nearer trees bigger: soft rounded crowns on short dark trunks.
+        for (int row = 0; row < 3; row++) {
+            float size = 7 + row * 2.5f;
+            for (int k = 0; k < 11; k++) {
+                float x = 150 + k * 44 + (row % 2) * 22 + r.nextFloat() * 8, y = 712 + row * 16;
+                s.paint.setColor(s.lit(0xFF4A3E32));
+                c.drawRect(x - 1, y - 2, x + 1, y + size * 0.4f, s.paint);
+                s.fill(c, Scene.oval(x + 3, y + size * 0.45f, size * 0.9f, size * 0.22f), Scene.alpha(0xFF000000, 0.12f));
+                s.dabs(c, r, null, new RectF(x - size, y - size * 1.4f, x + size, y), 9,
+                        new int[]{olive, Scene.mix(olive, 0xFFFFFFFF, 0.18f), Scene.mix(olive, 0xFF000000, 0.12f)},
+                        size * 0.35f, size * 0.6f);
+            }
+        }
+    }
+
+    /** Round hay bales on the near field, from summer to autumn. */
+    private void bales(Scene s, Canvas c) {
+        if (s.season != Season.SUMMER && s.season != Season.AUTUMN) return;
+        int hay = s.lit(0xFFD9B864);
+        float[][] at = {{260, 842, 16}, {330, 848, 18}, {420, 838, 14}, {610, 846, 17}, {690, 852, 15}};
+        for (float[] b : at) {
+            s.fill(c, Scene.oval(b[0] + 4, b[1] + b[2] * 0.8f, b[2] * 1.1f, b[2] * 0.25f), Scene.alpha(0xFF000000, 0.18f));
+            s.fill(c, Scene.oval(b[0], b[1], b[2] * 1.15f, b[2]), hay);
+            s.fill(c, Scene.oval(b[0] - b[2] * 0.55f, b[1], b[2] * 0.45f, b[2] * 0.9f), Scene.mix(hay, 0xFF000000, 0.15f));
+        }
     }
 
     /** A long stone house, a dovecote tower, a low barn, terracotta roofs. */

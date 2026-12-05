@@ -2,6 +2,9 @@ package com.cosyhome.tv;
 
 import android.graphics.Canvas;
 import android.graphics.Path;
+import android.graphics.RectF;
+
+import java.util.Random;
 
 /**
  * The plain, Po valley style: a patchwork of fields running to a flat horizon with the Alps faint
@@ -78,6 +81,7 @@ final class PlainsLand extends Land {
         Scene.Palette pal = s.pal;
         int alpsRock = s.hazed(s.lit(0xFF8E96A6), 0.7f);
         s.hill(c, alps, alpsRock, 570, 640);
+        s.grain(c, alps, 0.25f);
         // The distant tree lines along the horizon.
         int treeLine = s.hazed(Scene.mix(pal.h3, 0xFF203020, 0.4f), 0.5f);
         Path trees = new Path();
@@ -113,6 +117,12 @@ final class PlainsLand extends Land {
             }
         }
 
+        // The whole patchwork painted: dabs of crop and soil, then grain.
+        Path fields = new Path();
+        fields.addRect(0, BANDS[0], Scene.W, Scene.H + 400, Path.Direction.CW);
+        s.texture(c, fields, new RectF(0, BANDS[0], Scene.W, 1080), s.lit(festive ? pal.h2 : crops[0]), 31, 5);
+        haystacks(s, c);
+
         // A ditch reflecting the sky, along the road to the farm.
         Path ditch = new Path();
         ditch.moveTo(980, 700);
@@ -132,6 +142,20 @@ final class PlainsLand extends Land {
         s.poplar(c, 1660, 690, 96, leaves);
         s.poplar(c, 1694, 692, 84, leaves);
         guests(s, c, 1780, 694, 0.85f);
+    }
+
+    /** Haystacks dotted over the summer and autumn fields, smaller with distance. */
+    private void haystacks(Scene s, Canvas c) {
+        if (s.season != Season.SUMMER && s.season != Season.AUTUMN) return;
+        int hay = s.lit(0xFFD9B864);
+        Random r = new Random(37);
+        for (int i = 0; i < 16; i++) {
+            float y = 700 + r.nextFloat() * r.nextFloat() * 200, size = 3 + (y - 690) * 0.08f;
+            float x = 100 + r.nextFloat() * 1700;
+            if (x > 1180 && x < 1620 && y < 720) continue;   // not in front of the farm
+            s.fill(c, Scene.oval(x + size * 0.3f, y + size * 0.7f, size * 1.1f, size * 0.25f), Scene.alpha(0xFF000000, 0.15f));
+            s.fill(c, Scene.oval(x, y, size * 1.1f, size * 0.85f), hay);
+        }
     }
 
     /** Where the edge through x at the bottom of the canvas crosses height y, on its way to the vanishing point. */
