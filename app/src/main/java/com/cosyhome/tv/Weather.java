@@ -32,6 +32,11 @@ final class Weather {
         return unitMatches(prefs, fahrenheit) ? prefs.getString("text", "") : "";
     }
 
+    /** Forgets the last reading: it was for another place. */
+    static void forget(Context ctx) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply();
+    }
+
     /** How long until the last reading is due for a refresh: 0 when it already is, or uses another unit. */
     static long untilStale(Context ctx, boolean fahrenheit) {
         SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);

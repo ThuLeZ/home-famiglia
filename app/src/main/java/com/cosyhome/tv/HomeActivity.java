@@ -179,15 +179,8 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         liveTvPkg = getString(R.string.live_tv_package);
         usbPkg = getString(R.string.usb_package);
         ambilightAction = getString(R.string.ambilight_action);
-        place = getString(R.string.location_name);
         fahrenheit = "fahrenheit".equalsIgnoreCase(getString(R.string.weather_temperature_unit));
-        try {
-            lat = Double.parseDouble(getString(R.string.location_latitude));
-            lon = Double.parseDouble(getString(R.string.location_longitude));
-            located = true;
-        } catch (NumberFormatException e) {
-            located = false;   // no location set: fixed phase times and no weather
-        }
+        loadPlace();
 
         // Each on its own, so a bad value keeps its default without losing the other.
         try {
@@ -331,6 +324,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         }
         buildInputs();
         refreshRecent();
+        if (Updater.due(this)) checkForUpdate(false);
         minuteTick.run();
         if (located) handler.postDelayed(weatherTick, Weather.untilStale(this, fahrenheit));
         scene.setRunning(true);
@@ -857,17 +851,136 @@ public class HomeActivity extends Activity implements SceneView.Listener {
     }
 
     private void openCustomize() {
-        String[] items = {getString(R.string.customize_favorites), getString(R.string.customize_favorites_order),
-                getString(R.string.customize_order), getString(R.string.customize_rows),
-                getString(R.string.customize_hdmi), getString(R.string.customize_land), getString(R.string.customize_nas)};
-        dialog(R.string.customize).setItems(items, (d, which) -> {
-            if (which == 0) chooseFavorites();
-            else if (which == 1) orderFavorites();
-            else if (which == 2) orderRows();
-            else if (which == 3) chooseRows();
-            else if (which == 4) chooseInputToName();
-            else if (which == 5) chooseLand();
-            else startActivity(new Intent(this, NasSettingsActivity.class));
+        List<String> labels = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        labels.add(getString(R.string.customize_favorites));
+        actions.add(this::chooseFavorites);
+        labels.add(getString(R.string.customize_favorites_order));
+        actions.add(this::orderFavorites);
+        labels.add(getString(R.string.customize_order));
+        actions.add(this::orderRows);
+        labels.add(getString(R.string.customize_rows));
+        actions.add(this::chooseRows);
+        labels.add(getString(R.string.customize_hdmi));
+        actions.add(this::chooseInputToName);
+        labels.add(located ? getString(R.string.customize_place_set, place) : getString(R.string.customize_place));
+        actions.add(this::choosePlace);
+        labels.add(getString(R.string.customize_land));
+        actions.add(this::chooseLand);
+        labels.add(getString(R.string.customize_nas));
+        actions.add(() -> startActivity(new Intent(this, NasSettingsActivity.class)));
+        labels.add(getString(R.string.customize_update, Updater.installedName(this)));
+        actions.add(() -> checkForUpdate(true));
+        dialog(R.string.customize).setItems(labels.toArray(new String[0]), (d, which) -> actions.get(which).run()).show();
+    }
+
+    /**
+     * Looks for a newer version on GitHub and offers it. Asked from Personalizza it always answers;
+     * on its own (twice a day) it speaks only when there is something new not already put off.
+     */
+    private void checkForUpdate(boolean asked) {
+        Context app = getApplicationContext();
+        new Thread(() -> {
+            Updater.Release found;
+            try {
+                found = Updater.check(app);
+            } catch (Exception e) {
+                Log.w(TAG, "update check: " + e);
+                if (asked) handler.post(() -> Toast.makeText(this, R.string.update_offline, Toast.LENGTH_LONG).show());
+                return;
+            }
+            Updater.Release release = found;
+            handler.post(() -> {
+                if (isFinishing()) return;
+                if (release == null) {
+                    if (asked) Toast.makeText(this, getString(R.string.update_none, Updater.installedName(this)),
+                            Toast.LENGTH_LONG).show();
+                    return;
+                }
+                if (!asked && Updater.dismissed(this, release.version)) return;
+                offerUpdate(release);
+            });
+        }, "update-check").start();
+    }
+
+    private void offerUpdate(Updater.Release release) {
+        dialog(R.string.update_title).setMessage(getString(R.string.update_message, "1." + release.version))
+                .setPositiveButton(R.string.update_now, (d, w) -> {
+                    Toast.makeText(this, R.string.update_downloading, Toast.LENGTH_LONG).show();
+                    Context app = getApplicationContext();
+                    new Thread(() -> {
+                        try {
+                            Updater.install(app, release);
+                        } catch (Exception e) {
+                            Log.w(TAG, "update: " + e);
+                            handler.post(() -> Toast.makeText(app, R.string.update_failed, Toast.LENGTH_LONG).show());
+                        }
+                    }, "update-install").start();
+                })
+                .setNegativeButton(R.string.update_later, (d, w) -> Updater.dismiss(this, release.version))
+                .show();
+    }
+
+    /** Where the TV is, from Personalizza or else cosy.properties: weather, sun times and landscape follow it. */
+    private void loadPlace() {
+        Place p = Place.current(this);
+        located = p != null;
+        place = p != null ? p.name : "";
+        lat = p != null ? p.lat : 0;
+        lon = p != null ? p.lon : 0;
+    }
+
+    /** Type a town, pick it from what Open-Meteo finds: weather, sun and landscape move there. */
+    private void choosePlace() {
+        EditText edit = new EditText(this);
+        edit.setSingleLine(true);
+        edit.setHint(R.string.place_hint);
+        edit.setText(place);
+        dialog(R.string.customize_place).setView(edit)
+                .setPositiveButton(R.string.place_search, (d, w) -> {
+                    String q = edit.getText().toString().trim();
+                    if (q.isEmpty()) return;
+                    new Thread(() -> {
+                        List<Place.Found> found;
+                        try {
+                            found = Place.search(q);
+                        } catch (Exception e) {
+                            found = null;
+                        }
+                        List<Place.Found> results = found;
+                        handler.post(() -> showPlaces(q, results));
+                    }, "place-search").start();
+                })
+                .setNegativeButton(android.R.string.cancel, null).show();
+    }
+
+    private void showPlaces(String query, List<Place.Found> found) {
+        if (isFinishing()) return;
+        if (found == null) {
+            Toast.makeText(this, R.string.place_offline, Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (found.isEmpty()) {
+            Toast.makeText(this, getString(R.string.place_none, query), Toast.LENGTH_LONG).show();
+            return;
+        }
+        String[] labels = new String[found.size()];
+        for (int i = 0; i < labels.length; i++) {
+            Place.Found f = found.get(i);
+            labels[i] = f.where.isEmpty() ? f.place.name : f.place.name + " — " + f.where;
+        }
+        dialog(R.string.place_pick).setItems(labels, (d, which) -> {
+            Place.save(this, found.get(which).place);
+            loadPlace();
+            // A new place: the old weather and landscape are someone else's.
+            Weather.forget(this);
+            weather.setText(weatherLine(""));
+            handler.removeCallbacks(weatherTick);
+            if (located) handler.post(weatherTick);
+            applyLand();
+            findLandIfDue();
+            tick();
+            Toast.makeText(this, getString(R.string.place_saved, place), Toast.LENGTH_SHORT).show();
         }).show();
     }
 

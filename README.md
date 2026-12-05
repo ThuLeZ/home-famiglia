@@ -41,6 +41,31 @@ di Home può servire un riavvio perché il tasto Home la apra.
 
 Al termine spegni il debug sulla TV: la porta 5555 non è cifrata.
 
+## Aggiornamenti dalla TV
+
+Dopo la prima installazione non serve più il Mac. A ogni modifica GitHub compila Home Famiglia (vedi
+`.github/workflows/build.yml`); ogni versione che arriva su `main` diventa una *release* con l'APK. Le TV
+controllano due volte al giorno e propongono «Aggiornamento disponibile»: **Aggiorna**, conferma
+sull'installatore di Android, e la Home si riapre nuova. Si può anche controllare subito da
+**Personalizza → Aggiornamenti**.
+
+Una TV accetta solo un aggiornamento firmato con la stessa chiave con cui è stata installata. Le TV installate
+da un Mac con `install.sh` usano la chiave di debug di quel Mac: va data una volta a GitHub, come segreto.
+
+1. Sul Mac:
+
+```sh
+base64 -i ~/.android/debug.keystore | pbcopy
+```
+
+2. Su GitHub: il repository → **Settings → Secrets and variables → Actions → New repository secret**, nome
+   `SIGNING_KEYSTORE_B64`, valore: incolla (Cmd+V). Le password della chiave di debug sono quelle standard e
+   non servono altri segreti.
+
+Da quel momento le build di GitHub sono firmate come le TV. Senza il segreto la build funziona lo stesso ma
+non pubblica release, e le TV non vedono aggiornamenti. `install.sh` concede a Home Famiglia il permesso di
+installare i propri aggiornamenti; Android chiede comunque conferma sullo schermo.
+
 ## Impostazioni
 
 `cosy.defaults.properties` contiene tutte le chiavi; le tue vanno in `cosy.properties`, che git ignora.
@@ -48,13 +73,14 @@ La tua città resta quindi fuori dal repository.
 
 | Chiave | Cosa fa |
 |---|---|
-| `location.name`, `location.latitude`, `location.longitude` | Città per meteo, alba e tramonto. Senza, niente meteo e nessuna connessione a Open-Meteo |
+| `location.name`, `location.latitude`, `location.longitude` | Città per meteo, alba, tramonto e paesaggio. Si può anche impostare sulla TV, in Personalizza → Posizione, cercando il comune: vale più di questo file |
 | `snow_at_or_below` | Temperatura (°C) a cui o sotto cui nevica, predefinita 0 |
 | `channels_count` | Quanti canali mostrare, predefinito 6 |
 | `dock` | Preferite iniziali, poi modificabili dalla TV |
 | `hidden` | App mai mostrate |
 | `sync.ftp_host`, `sync.ftp_user`, `sync.ftp_password`, `sync.ftp_dir` | NAS per condividere gli ultimi contenuti, vedi sotto. Vuoto: ogni TV tiene i suoi |
 | `sync.tv_name` | Come le altre TV chiamano questa. Vuoto: il nome della TV nelle sue impostazioni |
+| `update_repo` | Il repository GitHub da cui le TV prendono gli aggiornamenti. Vuoto: nessun controllo |
 
 Per vedere una scena senza aspettare la data giusta:
 

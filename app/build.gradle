@@ -21,6 +21,19 @@ def keystoreProps = new Properties()
 def keystoreFile = rootProject.file('keystore.properties')
 if (keystoreFile.exists()) keystoreFile.withReader('UTF-8') { keystoreProps.load(it) }
 
+// Every build gets a higher version, so a TV can tell an update from what it has: the number of
+// commits, or VERSION_CODE when the build sets it.
+def versionFromGit = {
+    try {
+        def out = new ByteArrayOutputStream()
+        exec { commandLine 'git', 'rev-list', '--count', 'HEAD'; standardOutput = out; ignoreExitValue = true }
+        return out.toString().trim().toInteger()
+    } catch (ignored) {
+        return 1
+    }
+}
+def appVersion = (System.getenv('VERSION_CODE') ?: versionFromGit().toString()).toInteger()
+
 android {
     namespace 'com.cosyhome.tv'
     compileSdk 34
@@ -29,14 +42,15 @@ android {
         applicationId 'com.famiglia.home'
         minSdk 26
         targetSdk 34
-        versionCode 1
-        versionName '1.0'
+        versionCode appVersion
+        versionName "1.${appVersion}"
 
         ['location.name', 'location.latitude', 'location.longitude', 'weather.temperature_unit',
          'dock', 'pinned', 'hidden',
          'live_tv_package', 'usb_package', 'ambilight_action',
          'snow_at_or_below', 'channels_count', 'input_names',
-         'sync.ftp_host', 'sync.ftp_user', 'sync.ftp_password', 'sync.ftp_dir', 'sync.tv_name'].each { key ->
+         'sync.ftp_host', 'sync.ftp_user', 'sync.ftp_password', 'sync.ftp_dir', 'sync.tv_name',
+         'update_repo'].each { key ->
             resValue 'string', key.replace('.', '_'), resString(settings.getProperty(key, ''))
         }
     }

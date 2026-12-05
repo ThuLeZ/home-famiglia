@@ -10,6 +10,8 @@
     <!-- What you were watching: the system's Watch Next table. Granted over ADB. -->
     <uses-permission android:name="android.permission.READ_TV_LISTINGS" />
     <!-- Which streaming apps you used lately, for the ones that publish no titles. Granted over ADB. -->
+    <!-- Updates itself from the repository's releases; Android's installer still asks on screen. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
 
@@ -74,6 +76,11 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity-alias>
+
+        <!-- Hears back from Android's installer during an update. -->
+        <receiver
+            android:name=".Updater$Result"
+            android:exported="false" />
 
         <receiver
             android:name=".HomeSwitch"

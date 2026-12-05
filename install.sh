@@ -17,6 +17,8 @@ ALIAS=$PKG/com.cosyhome.tv.HomeAlias
 "$ADB" -s "$TV" shell pm grant "$PKG" android.permission.READ_TV_LISTINGS
 # Usage access: which streaming apps were used lately, for apps that publish no titles.
 "$ADB" -s "$TV" shell appops set "$PKG" GET_USAGE_STATS allow
+# Updates from the TV itself (Personalizza → Aggiornamenti): may install a newer Home Famiglia.
+"$ADB" -s "$TV" shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow
 # Android 11+ refuses component changes to the shell, so the app turns its own Home alias on.
 "$ADB" -s "$TV" shell am broadcast -f 32 -n "$PKG/com.cosyhome.tv.HomeSwitch" -a "$PKG.HOME" --ez on true >/dev/null
 sleep 2

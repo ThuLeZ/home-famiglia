@@ -38,6 +38,28 @@
     <string name="watched_on">su %1$s</string>
     <string name="favorites_title">App preferite (si salva da solo)</string>
 
+    <!-- Posizione -->
+    <string name="customize_place">Posizione (per meteo e paesaggio)</string>
+    <string name="customize_place_set">Posizione: %1$s</string>
+    <string name="place_hint">Comune, ad esempio Salerno</string>
+    <string name="place_search">Cerca</string>
+    <string name="place_pick">Quale?</string>
+    <string name="place_none">Nessun luogo trovato per «%1$s»</string>
+    <string name="place_offline">Ricerca non riuscita: la TV è collegata a Internet?</string>
+    <string name="place_saved">Posizione: %1$s</string>
+
+    <!-- Aggiornamenti -->
+    <string name="customize_update">Aggiornamenti (versione %1$s)</string>
+    <string name="update_title">Aggiornamento disponibile</string>
+    <string name="update_message">È pronta la versione %1$s di Home Famiglia. Installarla ora? La TV chiederà conferma e la Home si riaprirà da sola.</string>
+    <string name="update_now">Aggiorna</string>
+    <string name="update_later">Più tardi</string>
+    <string name="update_downloading">Scarico l\'aggiornamento…</string>
+    <string name="update_none">Home Famiglia è aggiornata (versione %1$s)</string>
+    <string name="update_offline">Controllo non riuscito: la TV è collegata a Internet?</string>
+    <string name="update_failed">Aggiornamento non riuscito. Riprova più tardi da Personalizza → Aggiornamenti.</string>
+    <string name="update_failed_signature">Questa versione è firmata con una chiave diversa: va installata una volta dal Mac con install.sh.</string>
+
     <!-- Paesaggio -->
     <string name="customize_land">Paesaggio</string>
     <string name="land_auto_found">Automatico: %1$s, in base a dove si trova la TV</string>
