@@ -181,6 +181,27 @@ public class PreviewTest {
         return c;
     }
 
+    /** The screensaver's family photos in their feast-day frames. */
+    @Test
+    public void frames() throws Exception {
+        android.content.Context app = org.robolectric.RuntimeEnvironment.getApplication();
+        android.graphics.Bitmap photo = android.graphics.BitmapFactory.decodeResource(app.getResources(), R.drawable.photo_sea_day);
+        for (Season season : new Season[]{Season.CHRISTMAS, Season.HALLOWEEN, Season.EASTER}) {
+            android.widget.FrameLayout root = new android.widget.FrameLayout(app);
+            android.widget.ImageView image = new android.widget.ImageView(app);
+            image.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            image.setImageBitmap(photo);
+            root.addView(image);
+            SeasonFrame frame = new SeasonFrame(app, null);
+            frame.setSeason(season);
+            root.addView(frame);
+            root.measure(View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY));
+            root.layout(0, 0, 1920, 1080);
+            save(root, "frame-" + season.name().toLowerCase(java.util.Locale.ROOT));
+        }
+    }
+
     private static void save(View root, String name) throws IOException {
         int w = 1920, h = 1080;
         root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
