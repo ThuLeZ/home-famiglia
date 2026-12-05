@@ -32,13 +32,37 @@ final class Weather {
         return unitMatches(prefs, fahrenheit) ? prefs.getString("text", "") : "";
     }
 
-    /** The temperature in °C at or below which it snows, from cosy.properties. */
+    /** The family's choices, kept apart from the readings so forgetting a place keeps them. */
+    private static final String CHOICES = "weather_choices";
+
+    /** The temperature in °C at or below which it snows: from Personalizza, else cosy.properties. */
     static double snowThreshold(Context ctx) {
+        SharedPreferences p = ctx.getSharedPreferences(CHOICES, Context.MODE_PRIVATE);
+        if (p.contains("snow")) return p.getFloat("snow", 0);
         try {
             return Double.parseDouble(ctx.getString(R.string.snow_at_or_below));
         } catch (NumberFormatException e) {
             return 0;
         }
+    }
+
+    /** Whether the weather line is in °F: from Personalizza, else cosy.properties. */
+    static boolean fahrenheit(Context ctx) {
+        SharedPreferences p = ctx.getSharedPreferences(CHOICES, Context.MODE_PRIVATE);
+        String unit = p.getString("unit", ctx.getString(R.string.weather_temperature_unit));
+        return "fahrenheit".equalsIgnoreCase(unit);
+    }
+
+    static boolean hasChoices(Context ctx) {
+        return !ctx.getSharedPreferences(CHOICES, Context.MODE_PRIVATE).getAll().isEmpty();
+    }
+
+    static void setFahrenheit(Context ctx, boolean on) {
+        ctx.getSharedPreferences(CHOICES, Context.MODE_PRIVATE).edit().putString("unit", on ? "fahrenheit" : "celsius").apply();
+    }
+
+    static void setSnowThreshold(Context ctx, double celsius) {
+        ctx.getSharedPreferences(CHOICES, Context.MODE_PRIVATE).edit().putFloat("snow", (float) celsius).apply();
     }
 
     /** One day of the forecast. */

@@ -32,36 +32,36 @@
             android:layout_marginTop="34dp"
             android:orientation="vertical">
 
-            <TextView
+            <com.cosyhome.tv.OutlinedTextView
                 android:id="@+id/clock"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="@font/outfit"
-                android:fontVariationSettings="'wght' 160"
+                android:fontVariationSettings="'wght' 300"
                 android:fontFeatureSettings="tnum"
                 android:includeFontPadding="false"
                 android:letterSpacing="-0.03"
                 android:textSize="150sp" />
 
-            <TextView
+            <com.cosyhome.tv.OutlinedTextView
                 android:id="@+id/date"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="-6dp"
                 android:layout_marginStart="4dp"
                 android:fontFamily="@font/outfit"
-                android:fontVariationSettings="'wght' 350"
+                android:fontVariationSettings="'wght' 550"
                 android:letterSpacing="0.01"
                 android:textSize="22sp" />
 
-            <TextView
+            <com.cosyhome.tv.OutlinedTextView
                 android:id="@+id/weather"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:layout_marginStart="4dp"
                 android:fontFamily="@font/outfit"
-                android:fontVariationSettings="'wght' 400"
+                android:fontVariationSettings="'wght' 550"
                 android:letterSpacing="0.01"
                 android:textSize="16sp" />
         </LinearLayout>

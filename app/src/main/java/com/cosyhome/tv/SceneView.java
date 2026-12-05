@@ -52,6 +52,7 @@ public class SceneView extends View {
             /* SUMMER    */ {0xFFD6C983, 0xFFADAE62, 0xFF718B47},
             /* AUTUMN    */ {0xFFD9B072, 0xFFB57E47, 0xFF7B4F31},
             /* WINTER    */ {0xFFBAC7CA, 0xFF93A4A9, 0xFF677980},
+            /* EASTER    */ {0xFFB8D592, 0xFF8ABA72, 0xFF5A8C5C},
     };
 
     /** Stars as {x, y, radius, bright}: fixed, so the sky looks the same every night. */
@@ -69,6 +70,10 @@ public class SceneView extends View {
     }
 
     private final Scene scene = new Scene();
+    /** The photo for this land and moment, when there is one; else the land is drawn. */
+    private Backdrop backdrop;
+    /** How far the photo sits above its place, to lift the village clear of the rows. */
+    private float photoShift;
     private Land land = Land.of(Land.Kind.HILLS);
     private Bitmap still;
     private Bitmap blurred;
@@ -100,6 +105,7 @@ public class SceneView extends View {
 
     /** Daytime has a light sky, so the clock switches to dark text; rain dims it again. */
     boolean wantsDarkText() {
+        if (backdrop != null) return backdrop.lightCorner && scene.sky != Season.Fx.RAIN;
         return scene.pal.darkText && scene.sky != Season.Fx.RAIN;
     }
 
@@ -155,6 +161,7 @@ public class SceneView extends View {
     /** Frees the full-screen still while an app is in front; the next {@link #update} redraws it. */
     void release() {
         still = null;
+        backdrop = null;
         clouds = null;
     }
 
@@ -177,12 +184,162 @@ public class SceneView extends View {
         Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(bmp);
         c.scale(w / W, h / H);
-        drawStill(c);
+        backdrop = Backdrop.load(getResources(), getContext().getPackageName(), land.kind, scene.phase, scene.season, w);
+        if (backdrop != null) {
+            drawPhoto(c);
+            backdrop.photo = null;
+        } else {
+            drawStill(c);
+        }
         still = bmp;
-        clouds = scene.night() || scene.sky == Season.Fx.RAIN ? null : cloudSprites(w / W);
+        clouds = backdrop != null || scene.night() || scene.sky == Season.Fx.RAIN ? null : cloudSprites(w / W);
         blurred = Blur.of(bmp, 8, 5);
         invalidate();
         if (listener != null) listener.onSceneChanged();
+    }
+
+    // ---- the photo ------------------------------------------------------------------------------------
+
+    /**
+     * The photo full screen, lifted like the drawn land so its village clears the rows; the strip of
+     * sea at its foot stretched into the gap left at the bottom. Then the weather over it.
+     */
+    private void drawPhoto(Canvas c) {
+        Bitmap photo = backdrop.photo;
+        photoShift = Math.min(scene.lift, 140);
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
+        c.drawBitmap(photo, null, new android.graphics.RectF(0, -photoShift, W, H - photoShift), p);
+        if (photoShift > 0) {
+            int strip = Math.max(1, photo.getHeight() / 14);
+            android.graphics.Rect src = new android.graphics.Rect(0, photo.getHeight() - strip, photo.getWidth(), photo.getHeight());
+            c.drawBitmap(photo, src, new android.graphics.RectF(0, H - photoShift - 1, W, H), p);
+        }
+        Scene s = scene;
+        if (s.sky == Season.Fx.FOG) {
+            c.save();
+            c.translate(0, -s.lift);
+            drawFog(c);
+            c.restore();
+        }
+        if (s.sky == Season.Fx.RAIN) {
+            // Overcast: the picture dims, with a soft bank of cloud along the top.
+            s.paint.setColor(0x661E2834);
+            c.drawRect(0, 0, W, H, s.paint);
+            s.paint.setMaskFilter(new BlurMaskFilter(40, BlurMaskFilter.Blur.NORMAL));
+            s.paint.setColor(0xB04C5562);
+            c.drawOval(-200, -160, 900, 200, s.paint);
+            c.drawOval(600, -180, 1500, 170, s.paint);
+            c.drawOval(1200, -150, 2150, 210, s.paint);
+            s.paint.setMaskFilter(null);
+        }
+    }
+
+    /** What moves over the photo: glints on the water, lights and stars that twinkle, reflections. */
+    private void photoFrame(Canvas c, float t) {
+        Backdrop b = backdrop;
+        Scene s = scene;
+        c.save();
+        c.translate(0, -photoShift);
+        boolean clear = s.sky != Season.Fx.RAIN && s.sky != Season.Fx.FOG;
+        // Glints across the water, crowded under the sun or the moon.
+        for (int i = 0; i < 110; i++) {
+            float d = (i * 0.61803f) % 1f;
+            float y = b.horizon + 6 + d * d * 420;
+            float x = (i * 211.7f + t * (3 + d * 6)) % (W + 100) - 50;
+            if (!b.water(x, y)) continue;
+            float tw = 0.5f + 0.5f * (float) Math.sin(t * (1.3f + (i % 7) * 0.4f) + i * 2.1f);
+            fx.setColor(Scene.alpha(0xFFFFFAEB, (s.night() ? 0.04f : 0.07f + 0.06f * d) * tw));
+            c.drawRect(x, y, x + 4 + d * 26, y + 1 + d * 1.4f, fx);
+        }
+        if (clear) {
+            float spread = s.day() ? 220 : 70;
+            int glint = s.night() ? 0xFFF4F0E2 : s.day() ? 0xFFFFFFFF : 0xFFFFE0B0;
+            for (int i = 0; i < 80; i++) {
+                float d = (i * 0.7548f) % 1f;
+                float y = b.horizon + 4 + d * d * 380;
+                float x = b.lightX + (((i * 97.3f) % 2f) - 1f) * spread * (0.3f + d);
+                if (!b.water(x, y)) continue;
+                float tw = Math.max(0, (float) Math.sin(t * (2.0f + (i % 5) * 0.7f) + i * 1.7f));
+                fx.setColor(Scene.alpha(glint, (s.night() ? 0.45f : 0.7f) * tw));
+                float len = 3 + d * 16;
+                c.drawRect(x - len / 2, y, x + len / 2, y + 1.2f + d, fx);
+            }
+        }
+        if (s.phase != Phase.DAY) {
+            boolean festive = s.season == Season.CHRISTMAS;
+            for (int i = 0; i < b.lights.size(); i++) {
+                float[] l = b.lights.get(i);
+                // Most lights steady, some flickering softly; at Christmas they all sparkle.
+                if (!festive && i % 3 != 0) continue;
+                float speed = festive ? 1.6f + (i % 7) * 0.5f : 0.6f + (i % 5) * 0.3f;
+                float on = Math.max(0, (float) Math.sin(t * speed + i * 1.9f));
+                fx.setColor(Scene.alpha((int) l[3], (festive ? 0.28f : 0.2f) * on));
+                c.drawCircle(l[0], l[1], l[2] * 1.3f, fx);
+                // Its reflection trembling on the water below.
+                if (i % 4 == 0 && b.water(l[0], b.shoreY + 20)) {
+                    // Short, wavering slivers of light in a loose column, as the water breaks it up.
+                    for (int k = 0; k < 3; k++) {
+                        float y = b.shoreY + 16 + ((i * 37 + k * 53) % 160);
+                        float x = l[0] + 4 * (float) Math.sin(t * 0.7f + i + k * 2.1f);
+                        float a = 0.05f + 0.07f * (0.5f + 0.5f * (float) Math.sin(t * 1.7f + i + k));
+                        float len = 4 + 6 * (float) Math.abs(Math.sin(t * 0.9f + i * 1.3f + k));
+                        fx.setColor(Scene.alpha((int) l[3], a));
+                        c.drawRect(x - len / 2, y, x + len / 2, y + 1.5f, fx);
+                    }
+                }
+            }
+            for (int i = 0; i < b.stars.size(); i++) {
+                float[] st = b.stars.get(i);
+                float tw = 0.5f + 0.5f * (float) Math.sin(t * (0.7f + (i % 7) * 0.2f) + i);
+                fx.setColor(Scene.alpha(0xFFFFFAF0, 0.55f * tw));
+                c.drawCircle(st[0], st[1], 1.6f, fx);
+            }
+        }
+        garlands(c, t, b);
+        c.restore();
+        // Christmas: a few slow flakes drifting down, whatever the weather says, unless it already snows.
+        if (s.season == Season.CHRISTMAS && s.sky != Season.Fx.SNOW && s.sky != Season.Fx.RAIN) festiveSnow(c, t);
+    }
+
+    /** Strings of warm bulbs hanging between the houses, each bulb breathing on its own beat. */
+    private void garlands(Canvas c, float t, Backdrop b) {
+        float glow = scene.day() ? 0.55f : 1f;
+        int n = 0;
+        for (float[] g : b.garlands) {
+            float len = (float) Math.hypot(g[2] - g[0], g[3] - g[1]);
+            int bulbs = Math.max(3, (int) (len / 9));
+            float sag = Math.min(10, len * 0.06f);
+            // The wire, faint.
+            android.graphics.Path wire = new android.graphics.Path();
+            wire.moveTo(g[0], g[1]);
+            wire.quadTo((g[0] + g[2]) / 2, (g[1] + g[3]) / 2 + sag * 2, g[2], g[3]);
+            fx.setStyle(Paint.Style.STROKE);
+            fx.setStrokeWidth(1f);
+            fx.setColor(Scene.alpha(0xFF3A3020, 0.35f));
+            c.drawPath(wire, fx);
+            fx.setStyle(Paint.Style.FILL);
+            for (int k = 0; k <= bulbs; k++, n++) {
+                float u = k / (float) bulbs;
+                float x = g[0] + (g[2] - g[0]) * u, y = g[1] + (g[3] - g[1]) * u + sag * 4 * u * (1 - u);
+                float on = 0.55f + 0.45f * (float) Math.sin(t * (1.2f + (n % 5) * 0.31f) + n * 1.7f);
+                int color = n % 4 == 0 ? 0xFFFFF1C4 : n % 7 == 0 ? 0xFFFF8A6A : 0xFFFFD27A;
+                fx.setColor(Scene.alpha(color, 0.32f * on * glow));
+                c.drawCircle(x, y, 6.5f, fx);
+                fx.setColor(Scene.alpha(color, 0.75f + 0.25f * on));
+                c.drawCircle(x, y, 2.4f, fx);
+            }
+        }
+    }
+
+    private void festiveSnow(Canvas c, float s) {
+        for (int i = 0; i < 70; i++) {
+            float depth = (i % 4) / 3f;
+            float r = 1.2f + depth * 2.4f;
+            float y = (i * 151 + s * (18 + depth * 30)) % (H + 20) - 10;
+            float x = ((i * 271) % W) + (16 + depth * 18) * (float) Math.sin(s * (0.35f + depth * 0.3f) + i);
+            fx.setColor(Color.argb(Math.round(90 + depth * 110), 255, 255, 255));
+            c.drawCircle(x, y, r, fx);
+        }
     }
 
     // ---- the still layers -------------------------------------------------------------------------
@@ -362,6 +519,15 @@ public class SceneView extends View {
         canvas.save();
         canvas.scale(sx, getHeight() / H);
         boolean overcast = s.sky == Season.Fx.RAIN;
+        if (backdrop != null) {
+            photoFrame(canvas, seconds);
+            if (s.season == Season.EASTER && s.sky != Season.Fx.RAIN) drawPetals(canvas, seconds);
+            if (s.sky == Season.Fx.RAIN) drawRain(canvas, seconds);
+            else if (s.sky == Season.Fx.SNOW) drawSnow(canvas, seconds);
+            canvas.restore();
+            if (running) postInvalidateDelayed(FRAME_MS);
+            return;
+        }
         if (!overcast && (s.night() || s.phase == Phase.DUSK)) drawStars(canvas, seconds, s.night() ? 1f : 0.3f);
         if (clouds != null) drawClouds(canvas, seconds, sx);
         canvas.save();
@@ -372,6 +538,7 @@ public class SceneView extends View {
         if (s.season == Season.HALLOWEEN) drawCandles(canvas, seconds);
         canvas.restore();
         if (s.season == Season.HALLOWEEN) drawBats(canvas, seconds);
+        if (s.season == Season.EASTER && s.sky != Season.Fx.RAIN) drawPetals(canvas, seconds);
         if (s.sky == Season.Fx.RAIN) drawRain(canvas, seconds);
         else if (s.sky == Season.Fx.SNOW) drawSnow(canvas, seconds);
         canvas.restore();
@@ -478,6 +645,28 @@ public class SceneView extends View {
             b.quadTo(x + span * 0.45f, y + 2, x + span, y - span * flap * 0.3f);
             b.quadTo(x + span * 0.5f, y - span * flap, x, y);
             c.drawPath(b, fx);
+        }
+    }
+
+    /** Easter: blossom petals carried on a light breeze, turning as they fall. */
+    private void drawPetals(Canvas c, float s) {
+        int[] colors = {0xFFF8C8D8, 0xFFFFFFFF, 0xFFF6D6E8, 0xFFFFF0B0, 0xFFE8D0F4};
+        for (int i = 0; i < 60; i++) {
+            float depth = (i % 3) / 2f;
+            float size = 5.5f + depth * 6f;
+            float period = 24 - depth * 8;
+            float u = ((s + i * 3.7f) % period) / period;
+            float y = -20 + (H + 40) * u;
+            float x = ((i * 233 + s * (14 + depth * 10)) % (W + 200)) - 100 + 40 * (float) Math.sin(s * 0.6f + i);
+            float turn = s * (40 + (i % 5) * 25) + i * 47;
+            c.save();
+            c.translate(x, y);
+            c.rotate(turn);
+            // Flatter as it turns edge-on, like a real petal.
+            c.scale(1f, 0.35f + 0.65f * Math.abs((float) Math.cos(Math.toRadians(turn * 1.3))));
+            fx.setColor(Scene.alpha(colors[i % colors.length], 0.55f + 0.35f * depth));
+            c.drawOval(-size, -size * 0.6f, size, size * 0.6f, fx);
+            c.restore();
         }
     }
 

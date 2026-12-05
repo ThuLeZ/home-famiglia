@@ -4,11 +4,13 @@ Una Home per Android TV, pensata per le Philips su piattaforma `org.droidtv`: il
 trova la TV (colline, montagna, mare, pianura o lago) che cambia con il periodo dell'anno, l'ora e il meteo,
 l'orologio, e sotto le righe che servono davvero.
 
-- **Stagioni in automatico:** Natale dal 1° dicembre al 6 gennaio, Halloween dal 15 al 31 ottobre, e nel
+- **Stagioni in automatico:** Natale dal 1° dicembre al 6 gennaio, Pasqua dal lunedì santo a Pasquetta (petali
+  che cadono e prati fioriti), Halloween dal 15 al 31 ottobre, e nel
   resto dell'anno un paesaggio che cambia colore con la stagione. Giorno e notte seguono il sole.
 - **Paesaggio di casa:** la TV guarda com'è il territorio intorno alla posizione impostata e sceglie da sola
   tra colline, montagna, mare, pianura e lago; si può anche scegliere a mano in Personalizza.
 - **Meteo:** pioggia animata se piove, nebbia se c'è nebbia (e d'inverno in pianura). Neve solo a 0 °C o meno. Dati da Open-Meteo, ogni 30 minuti.
+  In **Personalizza → Meteo** si scelgono °C o °F e la soglia della neve (da +3 a −3 °C); valgono per tutte le TV.
 - **Ultimi contenuti:** quello che stavi guardando, con locandina e avanzamento; OK riapre il titolo.
   Per le app che non pubblicano i titoli (molte italiane) compare almeno l'app usata di recente.
   Con il NAS del FRITZ!Box la riga è **condivisa tra tutte le TV di casa**.
@@ -74,7 +76,7 @@ La tua città resta quindi fuori dal repository.
 | Chiave | Cosa fa |
 |---|---|
 | `location.name`, `location.latitude`, `location.longitude` | Città per meteo, alba, tramonto e paesaggio. Si può anche impostare sulla TV, in Personalizza → Posizione, cercando il comune: vale più di questo file |
-| `snow_at_or_below` | Temperatura (°C) a cui o sotto cui nevica, predefinita 0 |
+| `snow_at_or_below` | Temperatura (°C) a cui o sotto cui nevica, predefinita 0. Personalizza → Meteo vale più di questo file |
 | `channels_count` | Quanti canali mostrare, predefinito 6 |
 | `dock` | Preferite iniziali, poi modificabili dalla TV |
 | `hidden` | App mai mostrate |
@@ -88,7 +90,7 @@ Per vedere una scena senza aspettare la data giusta:
 adb shell am start -n com.famiglia.home/com.cosyhome.tv.HomeActivity --es season christmas --es fx snow --es phase night
 ```
 
-Valori: `season` christmas, halloween, spring, summer, autumn, winter; `fx` clear, rain, snow, fog; `land`
+Valori: `season` christmas, easter, halloween, spring, summer, autumn, winter; `fx` clear, rain, snow, fog; `land`
 hills, mountains, sea, plains, lake; `phase` dawn,
 day, dusk, night. `auto` torna al comportamento normale.
 
@@ -104,6 +106,14 @@ Impostazioni → Preferenze dispositivo → Salvaschermo). In **Personalizza →
   cartella dal Mac (Finder → Vai → Connessione al server → `smb://fritz.box`) o dall'app del FRITZ!Box.
 
 L'orologio si sposta di poco ogni minuto, per non segnare gli schermi OLED.
+
+## Foto al posto del disegno
+
+Per il mare il paesaggio è una **fotografia**, una per momento del giorno (alba, giorno, tramonto, notte, e la
+notte di Natale), sempre con la stessa inquadratura; sopra, l'app anima il mare che luccica sotto il sole o la
+luna, le finestre e le luci di Natale che tremolano con i loro riflessi, le stelle, pioggia, neve e nebbia. Le luci
+e le stelle le trova da sola nella foto. Gli altri paesaggi restano disegnati finché non hanno le loro foto: come
+farle è spiegato in `art/README.md`.
 
 ## Paesaggio
 

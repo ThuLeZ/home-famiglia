@@ -66,6 +66,7 @@ final class PlainsLand extends Land {
     private static int[] crops(Season season) {
         switch (season) {
             case SPRING:
+            case EASTER:
                 return new int[]{0xFF8DB461, 0xFFCFC778, 0xFFA3C27E, 0xFF7FA65A};
             case SUMMER:
                 return new int[]{0xFFD6BC72, 0xFF7C9A52, 0xFFC9B07E, 0xFFB8A464};
@@ -122,6 +123,7 @@ final class PlainsLand extends Land {
         fields.addRect(0, BANDS[0], Scene.W, Scene.H + 400, Path.Direction.CW);
         s.texture(c, fields, new RectF(0, BANDS[0], Scene.W, 1080), s.lit(festive ? pal.h2 : crops[0]), 31, 5);
         haystacks(s, c);
+        s.easterFlowers(c, fields, new RectF(0, 700, Scene.W, 1080), 64, 1100);
 
         // A ditch reflecting the sky, along the road to the farm.
         Path ditch = new Path();

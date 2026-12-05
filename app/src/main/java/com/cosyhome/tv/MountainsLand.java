@@ -75,6 +75,7 @@ final class MountainsLand extends Land {
             case WINTER:
                 return 0.55f;
             case SPRING:
+            case EASTER:
                 return 0.34f;
             case SUMMER:
                 return 0.16f;
@@ -112,7 +113,7 @@ final class MountainsLand extends Land {
 
         s.hill(c, meadow, pal.h1, 660, 800);
         s.texture(c, meadow, new RectF(0, 650, 1920, 820), pal.h1, 22, 7);
-        if (s.season == Season.SPRING || s.season == Season.SUMMER) {
+        if (s.season == Season.SPRING || s.season == Season.SUMMER || s.season == Season.EASTER) {
             // Wild flowers in the meadow.
             s.dabs(c, new Random(23), meadow, new RectF(0, 670, 1920, 800), 260,
                     new int[]{s.lit(0xFFFFFFFF), s.lit(0xFFF2D24A), s.lit(0xFFB07CD0)}, 1f, 1.8f);

@@ -87,6 +87,10 @@ final class SharedSettings {
             }
             o.put("land", Terrain.choice(ctx));
             o.put("screensaver", Dream.mode(ctx));
+            if (Weather.hasChoices(ctx)) {
+                o.put("weather", new JSONObject().put("unit", Weather.fahrenheit(ctx) ? "fahrenheit" : "celsius")
+                        .put("snow", Weather.snowThreshold(ctx)));
+            }
             return o;
         } catch (JSONException e) {
             throw new IllegalStateException(e);
@@ -109,6 +113,11 @@ final class SharedSettings {
         }
         if (o.has("land")) Terrain.choose(ctx, o.optString("land", "auto"));
         if (o.has("screensaver")) Dream.setMode(ctx, o.optString("screensaver", Dream.LANDSCAPE));
+        JSONObject weather = o.optJSONObject("weather");
+        if (weather != null) {
+            if (weather.has("unit")) Weather.setFahrenheit(ctx, "fahrenheit".equals(weather.optString("unit")));
+            if (weather.has("snow")) Weather.setSnowThreshold(ctx, weather.optDouble("snow", 0));
+        }
     }
 
     private static SharedPreferences prefs(Context ctx) {

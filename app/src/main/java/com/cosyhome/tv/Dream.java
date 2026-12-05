@@ -75,8 +75,8 @@ public class Dream extends DreamService {
         float d = getResources().getDisplayMetrics().density;
         corner = new LinearLayout(this);
         corner.setOrientation(LinearLayout.VERTICAL);
-        clock = text(64, 200);
-        date = text(18, 350);
+        clock = text(64, 300);
+        date = text(18, 550);
         corner.addView(clock);
         corner.addView(date);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
@@ -92,13 +92,14 @@ public class Dream extends DreamService {
         return v;
     }
 
+    /** Black letters edged in white, like the Home's clock: they read on any photo. */
     private TextView text(float sp, int weight) {
-        TextView t = new TextView(this);
-        t.setTextColor(0xF2FFFFFF);
+        OutlinedTextView t = new OutlinedTextView(this, null);
+        t.setTextColor(0xFF000000);
+        t.setOutline(0xFFFFFFFF, sp > 40 ? 0.035f : 0.08f);
         t.setTextSize(sp);
         t.setTypeface(getResources().getFont(R.font.outfit));
         t.setFontVariationSettings("'wght' " + weight);
-        t.setShadowLayer(14f, 0f, 2f, 0x99000000);
         t.setIncludeFontPadding(false);
         return t;
     }
