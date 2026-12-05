@@ -146,7 +146,7 @@ final class Sync {
         SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String ourKey = key(local);
         boolean changed = !ourKey.equals(prefs.getString("sent", null));
-        if (!changed && now - lastVisit < MIN_INTERVAL_MS) return remote;
+        if (!changed && !SharedSettings.pending(ctx) && now - lastVisit < MIN_INTERVAL_MS) return remote;
         lastVisit = now;
         try {
             List<String> tvs = new ArrayList<>();
@@ -185,6 +185,11 @@ final class Sync {
         String mine = fileName(ctx);
         try (Ftp ftp = new Ftp(cfg.hostOnly(), cfg.port(), cfg.user, cfg.password)) {
             ftp.mkdirs(cfg.dir);
+            // The house's shared settings: take the NAS's if newer, or publish ours.
+            byte[] shared = ftp.get(cfg.dir + "/" + SharedSettings.FILE);
+            String publish = SharedSettings.reconcile(ctx, shared == null ? null : new String(shared, StandardCharsets.UTF_8),
+                    tvName(ctx, cfg));
+            if (publish != null) ftp.put(cfg.dir + "/" + SharedSettings.FILE, publish.getBytes(StandardCharsets.UTF_8));
             if (ours != null) {
                 ftp.put(cfg.dir + "/" + mine, encode(tvName(ctx, cfg), ours, now).getBytes(StandardCharsets.UTF_8));
             }

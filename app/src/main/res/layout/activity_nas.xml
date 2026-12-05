@@ -120,12 +120,25 @@
                 android:layout_height="match_parent"
                 android:orientation="vertical">
 
-                <TextView
-                    android:id="@+id/nasOn"
-                    style="@style/Chip"
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:nextFocusUp="@id/nasOn"
-                    android:text="@string/nas_on" />
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/nasOn"
+                        style="@style/Chip"
+                        android:nextFocusUp="@id/nasOn"
+                        android:text="@string/nas_on" />
+
+                    <TextView
+                        android:id="@+id/nasShared"
+                        style="@style/Chip"
+                        android:layout_marginStart="8dp"
+                        android:nextFocusUp="@id/nasShared"
+                        android:text="@string/nas_shared_on" />
+                </LinearLayout>
 
                 <TextView style="@style/FieldLabel" android:text="@string/nas_host" />
 
@@ -201,6 +214,12 @@
                         android:id="@+id/nasTest"
                         style="@style/Chip"
                         android:text="@string/nas_test" />
+
+                    <TextView
+                        android:id="@+id/nasModel"
+                        style="@style/Chip"
+                        android:layout_marginStart="8dp"
+                        android:text="@string/nas_model" />
 
                     <View
                         android:layout_width="0dp"

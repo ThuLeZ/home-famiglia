@@ -180,6 +180,16 @@ nome che ha nelle sue impostazioni (Impostazioni → Info → Nome dispositivo),
 pagina. L'FTP non è cifrato, e la password resta nella memoria privata dell'app (e nell'APK, se la metti
 in `cosy.properties`): va bene dentro casa, non esporre l'FTP del FRITZ!Box su Internet.
 
+## Impostazioni uguali su tutte le TV
+
+Con la condivisione attiva, le TV si passano attraverso il NAS (file `impostazioni.json` nella stessa cartella)
+le preferite e il loro ordine, le righe, la posizione, il paesaggio e il salvaschermo: cambi su una TV, le altre
+si adeguano al loro prossimo scambio. Se due TV cambiano qualcosa, vince la modifica più recente. Ogni TV tiene i
+propri nomi HDMI, i dati del NAS e il profilo bambini.
+
+Per partire, sulla TV già sistemata: **Personalizza → Condivisione tra le TV → Usa questa TV come modello**.
+Una TV che non vuole seguire le altre: **Impostazioni solo di questa TV** nella stessa pagina.
+
 ## Cosa esce dalla TV
 
 Ogni 30 minuti una richiesta a `api.open-meteo.com` con la posizione arrotondata a circa un chilometro, una

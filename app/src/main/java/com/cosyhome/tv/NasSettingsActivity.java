@@ -24,7 +24,8 @@ public class NasSettingsActivity extends Activity {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private EditText host, user, password, dir, tvName;
-    private TextView on, status, detail;
+    private TextView on, shared, status, detail;
+    private boolean sharing;
     private View dot;
     private boolean enabled;
     private boolean testing;
@@ -39,6 +40,20 @@ public class NasSettingsActivity extends Activity {
         dir = findViewById(R.id.nasDir);
         tvName = findViewById(R.id.nasTvName);
         on = findViewById(R.id.nasOn);
+        shared = findViewById(R.id.nasShared);
+        sharing = SharedSettings.on(this);
+        shared.setOnClickListener(v -> {
+            sharing = !sharing;
+            showToggle();
+        });
+        findViewById(R.id.nasModel).setOnClickListener(v -> {
+            // This TV's favourites, rows, place and landscape become the house's at the next visit.
+            SharedSettings.setOn(this, true);
+            sharing = true;
+            SharedSettings.touched(this);
+            showToggle();
+            Toast.makeText(this, R.string.nas_model_done, Toast.LENGTH_LONG).show();
+        });
         status = findViewById(R.id.nasStatus);
         detail = findViewById(R.id.nasStatusDetail);
         dot = findViewById(R.id.nasDot);
@@ -72,6 +87,9 @@ public class NasSettingsActivity extends Activity {
     private void showToggle() {
         on.setText(enabled ? R.string.nas_on : R.string.nas_off);
         on.setCompoundDrawablesRelativeWithIntrinsicBounds(enabled ? R.drawable.ic_check : R.drawable.ic_circle, 0, 0, 0);
+        shared.setText(sharing ? R.string.nas_shared_on : R.string.nas_shared_off);
+        shared.setCompoundDrawablesRelativeWithIntrinsicBounds(sharing ? R.drawable.ic_check : R.drawable.ic_circle, 0, 0, 0);
+        shared.setAlpha(enabled ? 1f : 0.45f);
         float fields = enabled ? 1f : 0.45f;
         for (View v : new View[]{host, user, password, dir, tvName}) v.setAlpha(fields);
     }
@@ -115,6 +133,7 @@ public class NasSettingsActivity extends Activity {
 
     private void save() {
         Sync.save(this, typed());
+        SharedSettings.setOn(this, sharing);
         Toast.makeText(this, R.string.nas_saved, Toast.LENGTH_SHORT).show();
         finish();
     }

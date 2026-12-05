@@ -619,6 +619,10 @@ public class HomeActivity extends Activity implements SceneView.Listener {
             showRecent(Sync.merge(local, Sync.cached(), launchable, GRID_COLUMNS), launchable, app);
             if (Sync.enabled(app)) {
                 showRecent(Sync.merge(local, Sync.exchange(app, local), launchable, GRID_COLUMNS), launchable, app);
+                if (SharedSettings.appliedChanges) {
+                    SharedSettings.appliedChanges = false;
+                    handler.post(this::reloadShared);
+                }
             }
         }, "home-recent").start();
     }
@@ -908,11 +912,35 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         int checked = Dream.PHOTOS.equals(Dream.mode(this)) ? 1 : 0;
         dialog(R.string.customize_dream).setSingleChoiceItems(labels, checked, (d, which) -> {
             Dream.setMode(this, which == 1 ? Dream.PHOTOS : Dream.LANDSCAPE);
+            SharedSettings.touched(this);
             if (which == 1 && !Sync.config(this).usable()) {
                 Toast.makeText(this, R.string.dream_needs_nas, Toast.LENGTH_LONG).show();
             }
             d.dismiss();
         }).show();
+    }
+
+    /** Another TV changed the house's settings: take its favourites, rows, place and landscape. */
+    private void reloadShared() {
+        String savedDock = prefs.getString("dock", null);
+        if (savedDock != null) dockApps = split(savedDock);
+        rows = split(prefs.getString("rows", String.join(",", rows)));
+        boolean wasAt = located;
+        double oldLat = lat, oldLon = lon;
+        loadPlace();
+        if (located && (!wasAt || oldLat != lat || oldLon != lon)) {
+            weather.setText(weatherLine(""));
+            handler.removeCallbacks(weatherTick);
+            handler.post(weatherTick);
+        }
+        applyLand();
+        findLandIfDue();
+        if (resumed) {
+            loadApps();
+            restoreFocus();
+        } else {
+            rowsStale = true;
+        }
     }
 
     /** Where the TV is, from Personalizza or else cosy.properties: weather, sun times and landscape follow it. */
@@ -965,6 +993,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         }
         dialog(R.string.place_pick).setItems(labels, (d, which) -> {
             Place.save(this, found.get(which).place);
+            SharedSettings.touched(this);
             loadPlace();
             // A new place: the old weather and landscape are someone else's.
             Weather.forget(this);
@@ -1007,6 +1036,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         for (int i = 0; i < LANDS.length; i++) if (LANDS[i].name().equals(choice)) checked = i + 1;
         dialog(R.string.customize_land).setSingleChoiceItems(labels, checked, (d, which) -> {
             Terrain.choose(this, which == 0 ? "auto" : LANDS[which - 1].name());
+            SharedSettings.touched(this);
             forcedLand = null;
             applyLand();
             findLandIfDue();
@@ -1022,6 +1052,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
 
     private void saveRows() {
         prefs.edit().putString("rows", String.join(",", rows)).apply();
+        SharedSettings.touched(this);
         lastRow = 0;
         lastCol = 0;
         buildRows();
@@ -1079,6 +1110,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
             for (String pkg : dockApps) if (!next.contains(pkg)) next.add(pkg);
             dockApps = next;
             prefs.edit().putString("dock", String.join(",", next)).apply();
+            SharedSettings.touched(this);
             buildRows();
             orderFavorites();
         }).setPositiveButton(android.R.string.ok, null).show();
@@ -1114,6 +1146,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
                     else next.remove(pkg);
                     dockApps = next;
                     prefs.edit().putString("dock", String.join(",", next)).apply();
+            SharedSettings.touched(this);
                     buildRows();
                 })
                 .setPositiveButton(R.string.done, null).show();

@@ -110,4 +110,8 @@
     <string name="nas_err_folder">Cartella non accessibile: controlla il nome del disco e i permessi dell\'utente.</string>
     <string name="nas_err_other">Errore: %1$s</string>
     <string name="nas_need_host">Scrivi prima il server.</string>
+    <string name="nas_shared_on">Stesse impostazioni su tutte le TV</string>
+    <string name="nas_shared_off">Impostazioni solo di questa TV</string>
+    <string name="nas_model">Usa questa TV come modello</string>
+    <string name="nas_model_done">Preferite, righe, posizione, paesaggio e salvaschermo di questa TV passeranno alle altre al prossimo scambio.</string>
 </resources>
