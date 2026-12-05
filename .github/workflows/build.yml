@@ -1,0 +1,85 @@
+# Builds Home Famiglia on every push and pull request, runs the tests and the previews, and keeps
+# the APK and the preview images as downloads of the run. Every push to main also becomes a
+# release (tag v<version>) carrying the APK, which the TVs offer as an update.
+#
+# The TVs only accept an update signed with the key they were installed with. Give the workflow
+# that key once, as repository secrets (Settings → Secrets and variables → Actions):
+#   SIGNING_KEYSTORE_B64   the keystore file, base64 (see README, "Aggiornamenti dalla TV")
+#   SIGNING_STORE_PASSWORD optional, default "android" (the debug keystore's)
+#   SIGNING_KEY_ALIAS      optional, default "androiddebugkey"
+#   SIGNING_KEY_PASSWORD   optional, default "android"
+# Without SIGNING_KEYSTORE_B64 the build still runs, but publishes no release.
+name: Build
+
+on:
+  push:
+    branches: [main, 'claude/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the version is the number of commits
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::warning::No SIGNING_KEYSTORE_B64 secret: the APK is signed with a throwaway key and no release is published."
+            echo "SIGNED=false" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/signing.keystore"
+          {
+            echo "storeFile=$RUNNER_TEMP/signing.keystore"
+            echo "storePassword=${STORE_PASSWORD:-android}"
+            echo "keyAlias=${KEY_ALIAS:-androiddebugkey}"
+            echo "keyPassword=${KEY_PASSWORD:-android}"
+          } > keystore.properties
+          echo "SIGNED=true" >> "$GITHUB_ENV"
+
+      - name: Build and test
+        run: ./gradlew assembleRelease testDebugUnitTest --console=plain
+
+      - name: Name the APK by its version
+        run: |
+          VERSION=$(git rev-list --count HEAD)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          cp app/build/outputs/apk/release/app-release.apk "home-famiglia-$VERSION.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: home-famiglia-${{ env.VERSION }}
+          path: home-famiglia-${{ env.VERSION }}.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: previews-${{ env.VERSION }}
+          path: app/build/previews
+
+      - name: Release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && env.SIGNED == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" "home-famiglia-$VERSION.apk" \
+            --title "Home Famiglia 1.$VERSION" \
+            --notes "Versione 1.$VERSION, da $(git log -1 --format=%h). Le TV la propongono da sole; oppure Personalizza → Aggiornamenti."

@@ -24,9 +24,37 @@ final class Sun {
         double cosDecl = Math.cos(Math.asin(sinDecl));
         double lat = Math.toRadians(latitude);
         double cosHour = (Math.sin(Math.toRadians(-0.833)) - Math.sin(lat) * sinDecl) / (Math.cos(lat) * cosDecl);
-        // Polar day or night never happens in Wales; clamp so the maths stays defined anywhere.
+        // Polar day or night never happens in Italy; clamp so the maths stays defined anywhere.
         double hourAngle = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, cosHour))));
         return new long[]{toMillis(transit - hourAngle / 360.0), toMillis(transit + hourAngle / 360.0)};
+    }
+
+    private static final long MINUTE_MS = 60_000L;
+
+    /**
+     * The scene's phase at {@code now}: dawn and dusk straddle the real sunrise and sunset at the
+     * place, or 07:00 and 19:00 when there is no place.
+     */
+    static SceneView.Phase phase(long now, Place place) {
+        long rise, set;
+        if (place != null) {
+            long[] sun = riseSet(now, place.lat, place.lon);
+            rise = sun[0];
+            set = sun[1];
+        } else {
+            java.util.Calendar c = java.util.Calendar.getInstance();
+            c.setTimeInMillis(now);
+            c.set(java.util.Calendar.HOUR_OF_DAY, 7);
+            c.set(java.util.Calendar.MINUTE, 0);
+            c.set(java.util.Calendar.SECOND, 0);
+            c.set(java.util.Calendar.MILLISECOND, 0);
+            rise = c.getTimeInMillis();
+            set = rise + 12 * 60 * MINUTE_MS;
+        }
+        if (now >= rise - 40 * MINUTE_MS && now < rise + 50 * MINUTE_MS) return SceneView.Phase.DAWN;
+        if (now >= rise + 50 * MINUTE_MS && now < set - 50 * MINUTE_MS) return SceneView.Phase.DAY;
+        if (now >= set - 50 * MINUTE_MS && now < set + 40 * MINUTE_MS) return SceneView.Phase.DUSK;
+        return SceneView.Phase.NIGHT;
     }
 
     private static double norm(double degrees) {

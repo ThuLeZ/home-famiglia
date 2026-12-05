@@ -16,6 +16,10 @@
     <string name="row_channels">Canali live</string>
     <string name="row_devices">Ingressi HDMI</string>
     <string name="row_recent">Ultimi contenuti</string>
+    <string name="row_home">Casa</string>
+    <string name="casa_today">Oggi</string>
+    <string name="casa_tomorrow">Domani</string>
+    <string name="casa_temps">massima %1$d°, minima %2$d°</string>
     <string name="customize">Personalizza</string>
     <string name="customize_rows">Mostra o nascondi le righe</string>
     <string name="customize_order">Cambia l\'ordine delle righe</string>
@@ -34,5 +38,104 @@
     <string name="icon_stick">Chiavetta</string>
     <string name="icon_hdmi">Generica HDMI</string>
     <string name="done">Fatto</string>
+    <!-- Under a title watched on another TV of the house: "su Camera". -->
+    <string name="watched_on">su %1$s</string>
     <string name="favorites_title">App preferite (si salva da solo)</string>
+
+    <!-- Posizione -->
+    <string name="customize_place">Posizione (per meteo e paesaggio)</string>
+    <string name="customize_place_set">Posizione: %1$s</string>
+    <string name="place_hint">Comune, ad esempio Salerno</string>
+    <string name="place_search">Cerca</string>
+    <string name="place_pick">Quale?</string>
+    <string name="place_none">Nessun luogo trovato per «%1$s»</string>
+    <string name="place_offline">Ricerca non riuscita: la TV è collegata a Internet?</string>
+    <string name="place_saved">Posizione: %1$s</string>
+
+    <!-- Salvaschermo -->
+    <string name="customize_dream">Salvaschermo</string>
+    <string name="dream_landscape">Il paesaggio animato, con l\'orologio</string>
+    <string name="dream_photos">Le foto di famiglia dal NAS (cartella %1$s)</string>
+    <string name="dream_needs_nas">Per le foto serve la condivisione con il NAS: Personalizza → Condivisione tra le TV.</string>
+
+    <!-- Profilo bambini -->
+    <string name="customize_kids">Profilo bambini</string>
+    <string name="customize_kids_on">Profilo bambini (attivo)</string>
+    <string name="kids_apps">App permesse</string>
+    <string name="kids_channels">Canali TV</string>
+    <string name="kids_inputs">Ingressi HDMI e USB</string>
+    <string name="kids_bedtime_choose">Ora di dormire</string>
+    <string name="kids_bedtime_none">Nessuna</string>
+    <string name="kids_bedtime">È ora di dormire. Buonanotte!</string>
+    <string name="kids_change_pin">Cambia PIN</string>
+    <string name="kids_off">Disattiva il profilo bambini</string>
+    <string name="kids_off_done">Profilo bambini disattivato</string>
+    <string name="kids_pin_title">PIN dei genitori</string>
+    <string name="kids_pin_hint">PIN</string>
+    <string name="kids_pin_new">Nuovo PIN di 4 cifre</string>
+    <string name="kids_pin_again">Ripeti il PIN</string>
+    <string name="kids_pin_four">Il PIN deve avere 4 cifre</string>
+    <string name="kids_pin_mismatch">I due PIN non coincidono</string>
+    <string name="kids_pin_wrong">PIN errato</string>
+
+    <!-- Aggiornamenti -->
+    <string name="customize_update">Aggiornamenti (versione %1$s)</string>
+    <string name="update_title">Aggiornamento disponibile</string>
+    <string name="update_message">È pronta la versione %1$s di Home Famiglia. Installarla ora? La TV chiederà conferma e la Home si riaprirà da sola.</string>
+    <string name="update_now">Aggiorna</string>
+    <string name="update_later">Più tardi</string>
+    <string name="update_downloading">Scarico l\'aggiornamento…</string>
+    <string name="update_none">Home Famiglia è aggiornata (versione %1$s)</string>
+    <string name="update_offline">Controllo non riuscito: la TV è collegata a Internet?</string>
+    <string name="update_failed">Aggiornamento non riuscito. Riprova più tardi da Personalizza → Aggiornamenti.</string>
+    <string name="update_failed_signature">Questa versione è firmata con una chiave diversa: va installata una volta dal Mac con install.sh.</string>
+
+    <!-- Paesaggio -->
+    <string name="customize_land">Paesaggio</string>
+    <string name="land_auto_found">Automatico: %1$s, in base a dove si trova la TV</string>
+    <string name="land_auto_pending">Automatico (in attesa di sapere com\'è il luogo)</string>
+    <string name="land_auto_no_place">Automatico (manca la posizione: colline)</string>
+    <string name="land_hills">Colline</string>
+    <string name="land_mountains">Montagna</string>
+    <string name="land_sea">Mare</string>
+    <string name="land_plains">Pianura</string>
+    <string name="land_lake">Lago</string>
+
+    <!-- Condivisione tra le TV -->
+    <string name="customize_nas">Condivisione tra le TV (NAS)</string>
+    <string name="nas_title">Condivisione tra le TV</string>
+    <string name="nas_intro">Gli ultimi contenuti di ogni TV di casa finiscono in una cartella del NAS, e ogni TV mostra anche quelli delle altre. Ogni TV scrive solo il proprio file: si può guardare in due stanze nello stesso momento.</string>
+    <string name="nas_fritz_hint">Sul FRITZ!Box: Rete domestica → Memoria (NAS), attiva l\'accesso via FTP; poi Sistema → Utenti FRITZ!Box, un utente con accesso ai contenuti NAS. La cartella comincia con il nome del disco, come appare in ftp://fritz.box. L\'FTP non è cifrato: va bene dentro casa.</string>
+    <string name="nas_on">Condivisione attiva</string>
+    <string name="nas_off">Condivisione spenta</string>
+    <string name="nas_host">Server</string>
+    <string name="nas_host_hint">fritz.box</string>
+    <string name="nas_user">Utente</string>
+    <string name="nas_user_hint">famiglia</string>
+    <string name="nas_password">Password</string>
+    <string name="nas_dir">Cartella</string>
+    <string name="nas_dir_hint">NomeDelDisco/HomeFamiglia</string>
+    <string name="nas_tv_name">Nome di questa TV</string>
+    <string name="nas_test">Prova connessione</string>
+    <string name="nas_save">Salva</string>
+    <string name="nas_saved">Impostazioni salvate</string>
+    <string name="nas_testing">Prova in corso…</string>
+    <string name="nas_test_ok">Connessione riuscita</string>
+    <string name="nas_test_ok_none">Nessun\'altra TV nella cartella, per ora</string>
+    <string name="nas_test_ok_tvs">Altre TV nella cartella: %1$s</string>
+    <string name="nas_status_off">Spenta: ogni TV tiene i suoi contenuti</string>
+    <string name="nas_status_never">Non ancora collegata</string>
+    <string name="nas_status_never_detail">Il primo scambio avviene alla prossima apertura della Home.</string>
+    <string name="nas_status_ok">Ultimo scambio riuscito alle %1$s</string>
+    <string name="nas_status_failed">Ultimo tentativo non riuscito, alle %1$s</string>
+    <string name="nas_err_host">Server non trovato: controlla il nome o l\'indirizzo.</string>
+    <string name="nas_err_connect">Il NAS non risponde: è acceso, con l\'accesso FTP attivo?</string>
+    <string name="nas_err_login">Utente o password non accettati.</string>
+    <string name="nas_err_folder">Cartella non accessibile: controlla il nome del disco e i permessi dell\'utente.</string>
+    <string name="nas_err_other">Errore: %1$s</string>
+    <string name="nas_need_host">Scrivi prima il server.</string>
+    <string name="nas_shared_on">Stesse impostazioni su tutte le TV</string>
+    <string name="nas_shared_off">Impostazioni solo di questa TV</string>
+    <string name="nas_model">Usa questa TV come modello</string>
+    <string name="nas_model_done">Preferite, righe, posizione, paesaggio e salvaschermo di questa TV passeranno alle altre al prossimo scambio.</string>
 </resources>

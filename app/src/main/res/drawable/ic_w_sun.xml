@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sun: a ring with eight short rays of different lengths. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.6" android:strokeLineCap="round"
+        android:pathData="M12,8.2a3.8,3.8 0,1 1,0 7.6a3.8,3.8 0,1 1,0 -7.6M12,2.5v2.3M12,19.2v2.3M2.5,12h2.3M19.2,12h2.3M5.3,5.3l1.3,1.3M17.4,17.4l1.3,1.3M18.7,5.3l-1.3,1.3M6.6,17.4l-1.3,1.3" />
+</vector>

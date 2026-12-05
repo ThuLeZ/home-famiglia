@@ -51,8 +51,8 @@ public class HomeActivity extends Activity implements SceneView.Listener {
 
     private static final long MINUTE_MS = 60_000L;
     private static final int GRID_COLUMNS = 6;
-    /** Dock tiles rest at this opacity until focused, as in the mockup. */
-    private static final float DOCK_REST_ALPHA = 0.62f;
+    /** Tiles on the clock screen rest a touch translucent, so the focused one stands out. */
+    private static final float DOCK_REST_ALPHA = 0.88f;
     /** OLED care: the clock layer moves through these dp offsets, one step a minute. */
     private static final int[][] SHIFT_DP = {{0, 0}, {3, 2}, {5, -1}, {2, -4}, {-2, -3}, {-4, 1}, {-1, 4}};
 
@@ -75,37 +75,49 @@ public class HomeActivity extends Activity implements SceneView.Listener {
     /** The package sequence the tiles were built at, or -1 before the first build. */
     private int packageSequence = -1;
     private boolean resumed;
+    /** The rows need rebuilding at the next resume: something arrived while an app was in front. */
+    private boolean rowsStale;
     /** Survives the activity being recreated while an app is open; resets only with the process. */
     private static int lastGrid = 0;
-    /** Preview a phase from adb: `am start -n com.cosyhome.tv/.HomeActivity --es phase day` ("auto" clears it). */
+    /** Preview a phase from adb: `am start -n com.famiglia.home/com.cosyhome.tv.HomeActivity --es phase day` ("auto" clears it). */
     private static SceneView.Phase forcedPhase;
     private int shiftStep;
     /** Preview from adb: --es season christmas --es fx snow ("auto" clears either). */
     private static Season forcedSeason;
     private static Season.Fx forcedFx;
-    private double snowAtOrBelow = 3;
+    /** Preview a landscape from adb: --es land sea ("auto" goes back to the one found for the place). */
+    private static Land.Kind forcedLand;
+    private double snowAtOrBelow = 0;
     private int channelCount = 6;
     private final Map<String, String> inputNames = new HashMap<>();
     private final List<View> gridTiles = new ArrayList<>();
     private static List<Channels.Channel> channels = Collections.emptyList();
     private static final String TAG = "FamigliaHome";
-    private static final String ROW_FAVORITES = "favorites", ROW_CHANNELS = "channels", ROW_DEVICES = "devices", ROW_RECENT = "recent";
+    private static final String ROW_FAVORITES = "favorites", ROW_CHANNELS = "channels", ROW_DEVICES = "devices", ROW_RECENT = "recent", ROW_HOME = "home";
     private static List<WatchNext.Item> recent = Collections.emptyList();
+    /** Apps watched lately that publish no titles, shown after the titles in the same row. */
+    private static List<String> recentApps = Collections.emptyList();
     private static String recentKey = "";
     private SharedPreferences prefs;
     private List<String> rows;
     private List<Apps.App> allApps = Collections.emptyList();
     private final List<List<View>> rowTiles = new ArrayList<>();
+    /** Each row's label, the top of the row when scrolling a row at a time. */
+    private final List<View> rowLabels = new ArrayList<>();
+    private RoomyScrollView dockScroll;
     private static int lastRow = 0, lastCol = 0;
     private FrameLayout previewBox;
     private TvView previewView;
     private TextView previewLabel;
     private final List<View> actionChips = new ArrayList<>();
-    private static final int LARGE_TILE_DP = 77, SMALL_TILE_DP = 48;
+    private static final int LARGE_TILE_DP = 74, SMALL_TILE_DP = 42;
     /** A row's label and the gaps around its tiles. */
-    private static final int ROW_EXTRA_DP = 30;
-    /** What is left of the 540 dp screen under the clock, the date and the weather. */
-    private static final int MAX_ROWS_WINDOW_DP = 368;
+    private static final int ROW_EXTRA_DP = 34;
+    /**
+     * At most this much of the 540 dp screen holds rows, about two of them: the others scroll into
+     * view, so the clock and the landscape keep the top half.
+     */
+    private static final int MAX_ROWS_WINDOW_DP = 262;
     private static final int[] DEVICE_ICONS = {R.drawable.ic_dev_console, R.drawable.ic_dev_decoder,
             R.drawable.ic_dev_soundbar, R.drawable.ic_dev_disc, R.drawable.ic_dev_pc, R.drawable.ic_dev_stick,
             R.drawable.ic_dev_hdmi};
@@ -128,6 +140,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         @Override
         public void run() {
             Weather.fetch(HomeActivity.this, lat, lon, fahrenheit, text -> showWeather(text));
+            findLandIfDue();   // a failed first try goes again with the weather
             handler.postDelayed(this, Weather.REFRESH_MS);
         }
     };
@@ -161,26 +174,27 @@ public class HomeActivity extends Activity implements SceneView.Listener {
             rows = split(ROW_RECENT + "," + ROW_FAVORITES + "," + ROW_CHANNELS + "," + ROW_DEVICES);
             prefs.edit().putBoolean("rows_v3", true).putString("rows", String.join(",", rows)).apply();
         }
+        // Once, when the Casa row arrived: it goes in second, under what you were watching.
+        if (!prefs.getBoolean("rows_v4", false)) {
+            if (!rows.contains(ROW_HOME)) rows.add(Math.min(1, rows.size()), ROW_HOME);
+            prefs.edit().putBoolean("rows_v4", true).putString("rows", String.join(",", rows)).apply();
+        }
         pinnedApps = list(R.string.pinned);
         hiddenApps = new HashSet<>(list(R.string.hidden));
         liveTvPkg = getString(R.string.live_tv_package);
         usbPkg = getString(R.string.usb_package);
         ambilightAction = getString(R.string.ambilight_action);
-        place = getString(R.string.location_name);
         fahrenheit = "fahrenheit".equalsIgnoreCase(getString(R.string.weather_temperature_unit));
-        try {
-            lat = Double.parseDouble(getString(R.string.location_latitude));
-            lon = Double.parseDouble(getString(R.string.location_longitude));
-            located = true;
-        } catch (NumberFormatException e) {
-            located = false;   // no location set: fixed phase times and no weather
-        }
+        loadPlace();
 
+        // Each on its own, so a bad value keeps its default without losing the other.
         try {
             snowAtOrBelow = Double.parseDouble(getString(R.string.snow_at_or_below));
+        } catch (NumberFormatException ignored) {
+        }
+        try {
             channelCount = Integer.parseInt(getString(R.string.channels_count));
         } catch (NumberFormatException ignored) {
-            // Keep the defaults above.
         }
         for (String pair : list(R.string.input_names)) {
             int eq = pair.indexOf('=');
@@ -205,6 +219,8 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         headerTime = findViewById(R.id.headerTime);
         focusedName = findViewById(R.id.focusedName);
         dock = findViewById(R.id.dock);
+        dockScroll = findViewById(R.id.dockScroll);
+        dockScroll.setRowSnapping(true);
         inputs = findViewById(R.id.inputs);
         grid = findViewById(R.id.appsGrid);
         appsPanel = findViewById(R.id.appsPanel);
@@ -218,7 +234,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
             ambilight.setVisibility(View.GONE);
         }
         ambilight.setOnClickListener(v -> open(new Intent(ambilightAction)));
-        findViewById(R.id.settings).setOnClickListener(v -> open(new Intent(Settings.ACTION_SETTINGS)));
+        findViewById(R.id.settings).setOnClickListener(v -> withPin(() -> open(new Intent(Settings.ACTION_SETTINGS))));
         // The header row is the top of the screen: Up goes nowhere rather than wrapping around.
         View.OnKeyListener topRow = (v, keyCode, e) ->
                 e.getAction() == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_UP;
@@ -228,14 +244,19 @@ public class HomeActivity extends Activity implements SceneView.Listener {
 
         weather.setText(weatherLine(Weather.cached(this, fahrenheit)));
         readPhaseOverride(getIntent());
+        applyLand();
+        findLandIfDue();
 
         Thread channelLoad = new Thread(() -> {
             List<Channels.Channel> found = Channels.first(getApplicationContext(), channelCount);
             handler.post(() -> {
+                if (found.isEmpty()) return;
                 channels = found;
-                if (!found.isEmpty() && resumed) {
-                    loadApps();
+                if (resumed) {
+                    buildRows();
                     restoreFocus();
+                } else {
+                    rowsStale = true;   // behind an app: onResume adds the row
                 }
             });
         }, "home-channels");
@@ -278,6 +299,14 @@ public class HomeActivity extends Activity implements SceneView.Listener {
                 forcedFx = null;
             }
         }
+        String l = intent.getStringExtra("land");
+        if (l != null) {
+            try {
+                forcedLand = Land.Kind.valueOf(l.toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException e) {
+                forcedLand = null;
+            }
+        }
         String p = intent.getStringExtra("phase");
         if (p == null) return;
         try {
@@ -295,12 +324,14 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         // PackageManager reports a change. It returns null when nothing changed.
         if (packageSequence < 0 || getPackageManager().getChangedPackages(packageSequence) != null) {
             loadApps();
+        } else if (rowsStale) {
+            buildRows();
         }
         buildInputs();
         refreshRecent();
+        if (Updater.due(this)) checkForUpdate(false);
         minuteTick.run();
-        if (located) handler.postDelayed(weatherTick,
-                Weather.stale(this, fahrenheit) ? 0 : Weather.REFRESH_MS);
+        if (located) handler.postDelayed(weatherTick, Weather.untilStale(this, fahrenheit));
         scene.setRunning(true);
         restoreFocus();
     }
@@ -327,6 +358,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         readPhaseOverride(intent);
+        applyLand();
         tick();
         if (intent == null || !intent.hasCategory(Intent.CATEGORY_HOME)) return;
         lastRow = 0;
@@ -361,13 +393,19 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         GlassPanel.setSource(scene.blurred(), glassTint);
         appsPanel.invalidate();
         inputsPanel.invalidate();
-        int text = scene.wantsDarkText() ? 0xFF12222C
+        int text = scene.wantsDarkText() ? 0xFF1A2A37
                 : p == SceneView.Phase.DAY ? 0xFFF4F7FA
                 : p == SceneView.Phase.DAWN ? 0xFFFFF8F0
                 : p == SceneView.Phase.DUSK ? 0xFFFFF4EA : 0xFFEEF0F8;
         clock.setTextColor(text);
         date.setTextColor(text);
-        weather.setTextColor((text & 0x00FFFFFF) | 0xD1000000);
+        weather.setTextColor((text & 0x00FFFFFF) | 0xD9000000);
+        // Light type gets a soft shadow so it holds on clouds; dark type on a day sky needs none.
+        float blur = scene.wantsDarkText() ? 0f : 12f;
+        int shadow = scene.wantsDarkText() ? 0 : 0x59000000;
+        clock.setShadowLayer(blur, 0f, 2f, shadow);
+        date.setShadowLayer(blur * 0.6f, 0f, 1f, shadow);
+        weather.setShadowLayer(blur * 0.6f, 0f, 1f, shadow);
     }
 
     private void tick() {
@@ -377,40 +415,101 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         clock.setText(hm);
         headerTime.setText(hm);
         date.setText(new SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale).format(now));
+        // Bedtime begins or ends: the rows come or go.
+        if (Kids.sleeping(this, now.getTime()) != sleepingShown && resumed) {
+            buildRows();
+            restoreFocus();
+        }
         scene.update(forcedPhase != null ? forcedPhase : phaseAt(now.getTime()),
                 forcedSeason != null ? forcedSeason : Season.at(now.getTime()),
                 forcedFx != null ? forcedFx : Weather.fx(this, snowAtOrBelow));
     }
 
-    /**
-     * Dawn and dusk straddle the real sunrise and sunset for the configured place, or 07:00 and
-     * 19:00 when no place is set.
-     */
     private SceneView.Phase phaseAt(long now) {
-        long rise, set;
-        if (located) {
-            long[] sun = Sun.riseSet(now, lat, lon);
-            rise = sun[0];
-            set = sun[1];
-        } else {
-            Calendar c = Calendar.getInstance();
-            c.setTimeInMillis(now);
-            c.set(Calendar.HOUR_OF_DAY, 7);
-            c.set(Calendar.MINUTE, 0);
-            c.set(Calendar.SECOND, 0);
-            c.set(Calendar.MILLISECOND, 0);
-            rise = c.getTimeInMillis();
-            set = rise + 12 * 60 * MINUTE_MS;
-        }
-        if (now >= rise - 40 * MINUTE_MS && now < rise + 50 * MINUTE_MS) return SceneView.Phase.DAWN;
-        if (now >= rise + 50 * MINUTE_MS && now < set - 50 * MINUTE_MS) return SceneView.Phase.DAY;
-        if (now >= set - 50 * MINUTE_MS && now < set + 40 * MINUTE_MS) return SceneView.Phase.DUSK;
-        return SceneView.Phase.NIGHT;
+        return Sun.phase(now, located ? new Place(place, lat, lon) : null);
+    }
+
+    /** The landscape: forced from adb, else chosen in Personalizza, else found for the place. */
+    private void applyLand() {
+        scene.setLand(forcedLand != null ? forcedLand : Terrain.current(this, lat, lon, located));
+    }
+
+    /** Asks once what land is around the TV, when there is a place and it isn't known yet. */
+    private void findLandIfDue() {
+        if (located && Terrain.due(this, lat, lon)) Terrain.find(this, lat, lon, kind -> applyLand());
     }
 
     private void showWeather(String text) {
         weather.setText(weatherLine(text));
         tick();
+        // The forecast in the Casa row came with it.
+        if (resumed && !appsOpen && rows.contains(ROW_HOME)) {
+            buildRows();
+            restoreFocus();
+        }
+    }
+
+    /**
+     * The Casa row: the family message, then the next events, then the forecast, six columns in all.
+     * Pressing a tile shows its whole text.
+     */
+    private List<View> casaTiles() {
+        List<View> out = new ArrayList<>();
+        float used = 0;
+        String message = Casa.message(this);
+        if (!message.isEmpty()) {
+            out.add(infoTile(message.replace('\n', ' '), R.drawable.ic_message, 2f, message));
+            used += 2;
+        }
+        Calendar today = Calendar.getInstance();
+        for (Agenda.Event e : Casa.events(this)) {
+            if (used + 1.5f > 5) break;   // leave room for at least one day of forecast
+            String when = dayName(e.start, today) + (e.allDay ? "" : " " + DateFormat.getTimeFormat(this).format(new Date(e.start)));
+            out.add(infoTile(when + "  " + e.title, R.drawable.ic_calendar, 1.5f, when + "\n" + e.title));
+            used += 1.5f;
+        }
+        SimpleDateFormat iso = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT);
+        for (Weather.Day d : Weather.days(this)) {
+            if (used + 1 > GRID_COLUMNS) break;
+            String name;
+            try {
+                name = dayName(iso.parse(d.date).getTime(), today);
+            } catch (java.text.ParseException ex) {
+                continue;
+            }
+            String temps = d.max + "° " + d.min + "°";
+            out.add(infoTile(name + "  " + temps, Weather.icon(d.code), 1f,
+                    name + "\n" + Weather.describe(d.code) + ", " + getString(R.string.casa_temps, d.max, d.min)));
+            used++;
+        }
+        return out;
+    }
+
+    private View infoTile(String text, int icon, float weight, String full) {
+        TextTile t = new TextTile(this, text, icon, DOCK_REST_ALPHA,
+                () -> dialog(R.string.row_home).setMessage(full).setPositiveButton(android.R.string.ok, null).show());
+        t.weight = weight;
+        t.setOnTileFocused(tile -> stopPreview());
+        return t;
+    }
+
+    /** "Oggi", "Domani", else the short weekday and date: "sab 12". */
+    private String dayName(long at, Calendar today) {
+        Calendar c = Calendar.getInstance();
+        c.setTimeInMillis(at);
+        int diff = (int) Math.round((startOfDay(c) - startOfDay(today)) / 86_400_000.0);
+        if (diff == 0) return getString(R.string.casa_today);
+        if (diff == 1) return getString(R.string.casa_tomorrow);
+        return new SimpleDateFormat("EEE d", Locale.getDefault()).format(new Date(at));
+    }
+
+    private static long startOfDay(Calendar c) {
+        Calendar d = (Calendar) c.clone();
+        d.set(Calendar.HOUR_OF_DAY, 0);
+        d.set(Calendar.MINUTE, 0);
+        d.set(Calendar.SECOND, 0);
+        d.set(Calendar.MILLISECOND, 0);
+        return d.getTimeInMillis();
     }
 
     private String weatherLine(String reading) {
@@ -435,7 +534,10 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         else if (packageSequence < 0) packageSequence = 0;
         // The dock and the first grid row are on screen at once: their banners are decoded now, the rest
         // on a background thread once the tiles are up.
-        List<Apps.App> apps = Apps.load(this, dockApps, pinnedApps, hiddenApps, dockApps.size() + GRID_COLUMNS);
+        List<Apps.App> loaded = Apps.load(this, dockApps, pinnedApps, hiddenApps, dockApps.size() + GRID_COLUMNS);
+        // The children's profile shows only the apps a parent allowed.
+        List<Apps.App> apps = new ArrayList<>();
+        for (Apps.App a : loaded) if (Kids.allows(this, a.pkg)) apps.add(a);
         allApps = apps;
         grid.removeAllViews();
         gridTiles.clear();
@@ -469,17 +571,20 @@ public class HomeActivity extends Activity implements SceneView.Listener {
 
     /** The rows on the clock screen, in the order chosen in Personalizza. Empty rows are left out. */
     private void buildRows() {
+        rowsStale = false;
         dock.removeAllViews();
         rowTiles.clear();
-        // Count the rows first: the size of the tiles depends on it.
-        int visible = 0;
-        for (String id : rows) {
-            if (ROW_FAVORITES.equals(id) || ROW_DEVICES.equals(id)
-                    || (ROW_CHANNELS.equals(id) && !channels.isEmpty())
-                    || (ROW_RECENT.equals(id) && !recent.isEmpty())) visible++;
+        rowLabels.clear();
+        sleepingShown = Kids.sleeping(this, System.currentTimeMillis());
+        if (sleepingShown) {
+            bedtime();
+            return;
         }
-        int contentDp = 0;
+        boolean kids = Kids.on(this);
+        int contentDp = 0, firstTwoDp = 0, shown = 0;
         for (String id : rows) {
+            if (kids && ROW_CHANNELS.equals(id) && !Kids.channels(this)) continue;
+            if (kids && ROW_DEVICES.equals(id) && !Kids.inputs(this)) continue;
             List<View> tiles = new ArrayList<>();
             int label;
             if (ROW_FAVORITES.equals(id)) {
@@ -493,30 +598,64 @@ public class HomeActivity extends Activity implements SceneView.Listener {
             } else if (ROW_DEVICES.equals(id)) {
                 label = R.string.row_devices;
                 tiles.addAll(deviceTiles());
+            } else if (ROW_HOME.equals(id)) {
+                label = R.string.row_home;
+                tiles.addAll(casaTiles());
             } else if (ROW_RECENT.equals(id)) {
                 label = R.string.row_recent;
-                for (WatchNext.Item item : recent) tiles.add(recentTile(item));
+                for (WatchNext.Item item : recent) if (Kids.allows(this, item.pkg)) tiles.add(recentTile(item));
+                for (String pkg : recentApps) {
+                    for (Apps.App a : allApps) if (a.pkg.equals(pkg)) tiles.add(homeAppTile(a));
+                }
             } else {
                 continue;
             }
             if (tiles.isEmpty()) continue;
             // Channels and HDMI are smaller; HDMI keeps the width of one column instead of stretching.
-            boolean small = ROW_CHANNELS.equals(id) || ROW_DEVICES.equals(id);
-            addHomeRow(label, tiles, small ? SMALL_TILE_DP : LARGE_TILE_DP, ROW_DEVICES.equals(id) ? GRID_COLUMNS : tiles.size());
-            contentDp += (small ? SMALL_TILE_DP : LARGE_TILE_DP) + ROW_EXTRA_DP;
+            boolean small = ROW_CHANNELS.equals(id) || ROW_DEVICES.equals(id) || ROW_HOME.equals(id);
+            addHomeRow(label, tiles, small ? SMALL_TILE_DP : LARGE_TILE_DP,
+                    ROW_DEVICES.equals(id) || ROW_HOME.equals(id) ? GRID_COLUMNS : tiles.size());
+            int rowDp = (small ? SMALL_TILE_DP : LARGE_TILE_DP) + ROW_EXTRA_DP;
+            contentDp += rowDp;
+            if (shown++ < 2) firstTwoDp += rowDp;
         }
         addActionChips();
         // As many rows as fit under the clock; the others are reached by scrolling. Keep the clock and
         // the landscape clear of them.
         int n = rowTiles.size();
-        int windowDp = Math.min(contentDp + 64, MAX_ROWS_WINDOW_DP);
-        ViewGroup.LayoutParams slp = findViewById(R.id.dockScroll).getLayoutParams();
+        // Up to two rows and the chips under them; with more, exactly two rows, the rest a scroll away.
+        int windowDp = Math.min(shown <= 2 ? contentDp + 64 : firstTwoDp + 12, MAX_ROWS_WINDOW_DP);
+        ViewGroup.LayoutParams slp = dockScroll.getLayoutParams();
         slp.height = dp(windowDp);
-        findViewById(R.id.dockScroll).setLayoutParams(slp);
-        clock.setTextSize(n <= 1 ? 150f : n == 2 ? 110f : 60f);
-        date.setTextSize(n >= 3 ? 19f : 24f);
-        weather.setTextSize(n >= 3 ? 14f : 16f);
-        scene.setLift(Math.max(0f, 2f * windowDp - 220f));
+        dockScroll.setLayoutParams(slp);
+        clock.setTextSize(n <= 1 ? 132f : 100f);
+        date.setTextSize(n <= 1 ? 22f : 19f);
+        weather.setTextSize(n <= 1 ? 16f : 15f);
+        // Just enough to keep the farmhouse on its ridge above the rows; the rest of the hills go under them.
+        scene.setLift(Math.max(0f, 2f * windowDp - 360f));
+    }
+
+    /** Whether the Home shows bedtime now; the minute tick rebuilds the rows when it changes. */
+    private boolean sleepingShown;
+
+    /** Bedtime: no rows, no apps, only the clock over the landscape and a goodnight. */
+    private void bedtime() {
+        if (appsOpen) closeApps();
+        stopPreview();
+        TextView night = sectionLabel(R.string.kids_bedtime);
+        night.setTextSize(22f);
+        night.setGravity(android.view.Gravity.CENTER);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(30);
+        dock.addView(night, lp);
+        ViewGroup.LayoutParams slp = dockScroll.getLayoutParams();
+        slp.height = dp(110);
+        dockScroll.setLayoutParams(slp);
+        clock.setTextSize(132f);
+        date.setTextSize(22f);
+        scene.setLift(0f);
+        dock.requestFocus();
     }
 
     /** Under the rows: everything else, and the way to change the rows themselves. */
@@ -533,6 +672,9 @@ public class HomeActivity extends Activity implements SceneView.Listener {
             final Runnable action = actions[i];
             final int index = i;
             chip.setOnClickListener(v -> action.run());
+            chip.setOnFocusChangeListener((v, focused) -> {
+                if (focused) snapToRow(rowTiles.size());
+            });
             chip.setOnKeyListener((v, keyCode, e) -> {
                 if (e.getAction() != KeyEvent.ACTION_DOWN) return false;
                 switch (keyCode) {
@@ -588,33 +730,62 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         for (Apps.App a : allApps) launchable.add(a.pkg);
         Context app = getApplicationContext();
         new Thread(() -> {
-            List<WatchNext.Item> found = WatchNext.latest(app, launchable, GRID_COLUMNS);
-            StringBuilder key = new StringBuilder();
-            for (WatchNext.Item i : found) key.append(i.pkg).append(i.title).append(i.detail).append(Math.round(i.progress * 20)).append(';');
-            handler.post(() -> {
-                if (key.toString().equals(recentKey)) return;
-                recentKey = key.toString();
-                recent = found;
-                if (resumed && !appsOpen) {
-                    buildRows();
-                    focusRows();
+            List<WatchNext.Item> local = WatchNext.latest(app, launchable, GRID_COLUMNS);
+            // Straight away with what the other TVs said last time, then again once the NAS answers.
+            showRecent(Sync.merge(local, Sync.cached(), launchable, GRID_COLUMNS), launchable, app);
+            if (Sync.enabled(app)) {
+                String before = Casa.message(app);
+                showRecent(Sync.merge(local, Sync.exchange(app, local), launchable, GRID_COLUMNS), launchable, app);
+                if (!before.equals(Casa.message(app))) handler.post(this::refreshCasa);
+                if (SharedSettings.appliedChanges) {
+                    SharedSettings.appliedChanges = false;
+                    handler.post(this::reloadShared);
                 }
-            });
+            }
+            if (Casa.refreshCalendar(app)) handler.post(this::refreshCasa);
         }, "home-recent").start();
+    }
+
+    /**
+     * Off the main thread: the titles, then the apps used lately that have no title among them, to
+     * fill the row. Redraws the rows only when what they show changed.
+     */
+    private void showRecent(List<WatchNext.Item> items, Set<String> launchable, Context app) {
+        Set<String> withTitle = new HashSet<>();
+        for (WatchNext.Item i : items) withTitle.add(i.pkg);
+        List<String> apps = WatchNext.recentApps(app, launchable, withTitle, GRID_COLUMNS - items.size());
+        StringBuilder key = new StringBuilder();
+        for (WatchNext.Item i : items) {
+            key.append(i.pkg).append(i.title).append(i.detail).append(i.from).append(Math.round(i.progress * 20)).append(';');
+        }
+        key.append('/').append(String.join(",", apps));
+        handler.post(() -> {
+            if (key.toString().equals(recentKey)) return;
+            recentKey = key.toString();
+            recent = items;
+            recentApps = apps;
+            if (resumed && !appsOpen) {
+                buildRows();
+                focusRows();
+            }
+        });
     }
 
     private TextView sectionLabel(int text) {
         TextView h = new TextView(this);
         h.setText(text);
-        h.setTextColor(0xE6FFFFFF);
-        h.setShadowLayer(4f, 0f, 1f, 0xA0000000);
-        h.setTextSize(12f);
+        h.setTextColor(0xF2FFFFFF);
+        h.setShadowLayer(6f, 0f, 1f, 0x80000000);
+        h.setTextSize(13f);
+        h.setLetterSpacing(0.02f);
         h.setTypeface(getResources().getFont(R.font.outfit));
+        h.setFontVariationSettings("'wght' 500");
         return h;
     }
 
     private void addHomeRow(int label, List<View> tiles, int tileDp, int columns) {
         TextView h = sectionLabel(label);
+        rowLabels.add(h);
         dock.addView(h, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
         LinearLayout row = new LinearLayout(this);
@@ -626,14 +797,16 @@ public class HomeActivity extends Activity implements SceneView.Listener {
             final int c = i;
             View t = tiles.get(i);
             // Every row fills the width of the screen, however many tiles it has.
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(tileDp), 1f);
-            if (i > 0) lp.setMarginStart(dp(12));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(tileDp),
+                    t instanceof TextTile ? ((TextTile) t).weight : 1f);
+            if (i > 0) lp.setMarginStart(dp(14));
             final boolean last = i == tiles.size() - 1;
             View.OnFocusChangeListener inner = t.getOnFocusChangeListener();
             t.setOnFocusChangeListener((v, focused) -> {
                 if (inner != null) inner.onFocusChange(v, focused);
                 if (focused) {
                     lastRow = r;
+                    snapToRow(r);
                     lastCol = c;
                 }
             });
@@ -659,10 +832,23 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         }
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
-        rlp.topMargin = dp(4);
-        rlp.bottomMargin = dp(8);
+        rlp.topMargin = dp(6);
+        rlp.bottomMargin = dp(10);
         dock.addView(row, rlp);
         rowTiles.add(tiles);
+    }
+
+    /**
+     * Scrolls whole rows: the focused row at the bottom of the window with the one above it, or the
+     * top of the list for the first row. {@code r} past the last row brings in the chips.
+     */
+    private void snapToRow(int r) {
+        if (rowLabels.isEmpty() || r <= 0) {
+            dockScroll.smoothScrollTo(0, 0);
+            return;
+        }
+        View top = rowLabels.get(Math.min(r - 1, rowLabels.size() - 1));
+        dockScroll.smoothScrollTo(0, Math.max(0, top.getTop() - dock.getPaddingTop()));
     }
 
     private void focusTile(int r, int c) {
@@ -683,12 +869,10 @@ public class HomeActivity extends Activity implements SceneView.Listener {
 
     private View channelTile(Channels.Channel ch) {
         Uri uri = TvContract.buildChannelUri(ch.id);
-        TextTile.compact = true;
-        TextTile t = new TextTile(this, ch.number, ch.name, 0xFF1F3E66, DOCK_REST_ALPHA, () -> {
+        TextTile t = new TextTile(this, ch.number, ch.name, DOCK_REST_ALPHA, () -> {
             stopPreview();
             open(new Intent(Intent.ACTION_VIEW).setDataAndType(uri, "vnd.android.cursor.item/channel"));
         });
-        TextTile.compact = false;
         t.setOnTileFocused(tile -> schedulePreview(ch, uri));
         return t;
     }
@@ -768,27 +952,352 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         return new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert).setTitle(title);
     }
 
+    /** Runs {@code then} at once, or after the right PIN when the children's profile is on. */
+    private void withPin(Runnable then) {
+        if (!Kids.on(this)) {
+            then.run();
+            return;
+        }
+        EditText pin = new EditText(this);
+        pin.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        pin.setHint(R.string.kids_pin_hint);
+        dialog(R.string.kids_pin_title).setView(pin).setPositiveButton(android.R.string.ok, (d, w) -> {
+            if (Kids.pinMatches(this, pin.getText().toString().trim())) then.run();
+            else Toast.makeText(this, R.string.kids_pin_wrong, Toast.LENGTH_SHORT).show();
+        }).setNegativeButton(android.R.string.cancel, null).show();
+    }
+
     private void openCustomize() {
-        String[] items = {getString(R.string.customize_favorites), getString(R.string.customize_favorites_order),
-                getString(R.string.customize_order), getString(R.string.customize_rows),
-                getString(R.string.customize_hdmi)};
-        dialog(R.string.customize).setItems(items, (d, which) -> {
-            if (which == 0) chooseFavorites();
-            else if (which == 1) orderFavorites();
-            else if (which == 2) orderRows();
-            else if (which == 3) chooseRows();
-            else chooseInputToName();
+        withPin(this::openCustomizeUnlocked);
+    }
+
+    private void openCustomizeUnlocked() {
+        List<String> labels = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        labels.add(getString(R.string.customize_favorites));
+        actions.add(this::chooseFavorites);
+        labels.add(getString(R.string.customize_favorites_order));
+        actions.add(this::orderFavorites);
+        labels.add(getString(R.string.customize_order));
+        actions.add(this::orderRows);
+        labels.add(getString(R.string.customize_rows));
+        actions.add(this::chooseRows);
+        labels.add(getString(R.string.customize_hdmi));
+        actions.add(this::chooseInputToName);
+        labels.add(located ? getString(R.string.customize_place_set, place) : getString(R.string.customize_place));
+        actions.add(this::choosePlace);
+        labels.add(getString(R.string.customize_land));
+        actions.add(this::chooseLand);
+        labels.add(getString(R.string.customize_dream));
+        actions.add(this::chooseDream);
+        labels.add(getString(R.string.customize_nas));
+        actions.add(() -> startActivity(new Intent(this, NasSettingsActivity.class)));
+        labels.add(getString(Kids.on(this) ? R.string.customize_kids_on : R.string.customize_kids));
+        actions.add(this::kidsMenu);
+        labels.add(getString(R.string.customize_update, Updater.installedName(this)));
+        actions.add(() -> checkForUpdate(true));
+        dialog(R.string.customize).setItems(labels.toArray(new String[0]), (d, which) -> actions.get(which).run()).show();
+    }
+
+    /**
+     * Looks for a newer version on GitHub and offers it. Asked from Personalizza it always answers;
+     * on its own (twice a day) it speaks only when there is something new not already put off.
+     */
+    private void checkForUpdate(boolean asked) {
+        Context app = getApplicationContext();
+        new Thread(() -> {
+            Updater.Release found;
+            try {
+                found = Updater.check(app);
+            } catch (Exception e) {
+                Log.w(TAG, "update check: " + e);
+                if (asked) handler.post(() -> Toast.makeText(this, R.string.update_offline, Toast.LENGTH_LONG).show());
+                return;
+            }
+            Updater.Release release = found;
+            handler.post(() -> {
+                if (isFinishing()) return;
+                if (release == null) {
+                    if (asked) Toast.makeText(this, getString(R.string.update_none, Updater.installedName(this)),
+                            Toast.LENGTH_LONG).show();
+                    return;
+                }
+                if (!asked && Updater.dismissed(this, release.version)) return;
+                offerUpdate(release);
+            });
+        }, "update-check").start();
+    }
+
+    private void offerUpdate(Updater.Release release) {
+        dialog(R.string.update_title).setMessage(getString(R.string.update_message, "1." + release.version))
+                .setPositiveButton(R.string.update_now, (d, w) -> {
+                    Toast.makeText(this, R.string.update_downloading, Toast.LENGTH_LONG).show();
+                    Context app = getApplicationContext();
+                    new Thread(() -> {
+                        try {
+                            Updater.install(app, release);
+                        } catch (Exception e) {
+                            Log.w(TAG, "update: " + e);
+                            handler.post(() -> Toast.makeText(app, R.string.update_failed, Toast.LENGTH_LONG).show());
+                        }
+                    }, "update-install").start();
+                })
+                .setNegativeButton(R.string.update_later, (d, w) -> Updater.dismiss(this, release.version))
+                .show();
+    }
+
+    // ---- the children's profile ------------------------------------------------------------------
+
+    private void kidsMenu() {
+        if (!Kids.on(this)) {
+            askNewPin(pin -> {
+                Kids.turnOn(this, pin);
+                chooseKidsApps();
+            });
+            return;
+        }
+        String[] items = {getString(R.string.kids_apps), getString(R.string.kids_bedtime_choose),
+                getString(R.string.kids_change_pin), getString(R.string.kids_off)};
+        dialog(R.string.customize_kids).setItems(items, (d, which) -> {
+            if (which == 0) chooseKidsApps();
+            else if (which == 1) chooseBedtime();
+            else if (which == 2) askNewPin(pin -> Kids.setPin(this, pin));
+            else {
+                Kids.turnOff(this);
+                kidsChanged();
+                Toast.makeText(this, R.string.kids_off_done, Toast.LENGTH_SHORT).show();
+            }
+        }).show();
+    }
+
+    /** A four-digit PIN, typed twice. */
+    private void askNewPin(java.util.function.Consumer<String> done) {
+        EditText first = new EditText(this);
+        first.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        first.setHint(R.string.kids_pin_new);
+        dialog(R.string.kids_pin_title).setView(first).setPositiveButton(android.R.string.ok, (d, w) -> {
+            String pin = first.getText().toString().trim();
+            if (!pin.matches("[0-9]{4}")) {
+                Toast.makeText(this, R.string.kids_pin_four, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            EditText again = new EditText(this);
+            again.setInputType(first.getInputType());
+            again.setHint(R.string.kids_pin_again);
+            dialog(R.string.kids_pin_title).setView(again).setPositiveButton(android.R.string.ok, (d2, w2) -> {
+                if (pin.equals(again.getText().toString().trim())) done.accept(pin);
+                else Toast.makeText(this, R.string.kids_pin_mismatch, Toast.LENGTH_SHORT).show();
+            }).setNegativeButton(android.R.string.cancel, null).show();
+        }).setNegativeButton(android.R.string.cancel, null).show();
+    }
+
+    /** Which apps the children see, and whether the TV channels and HDMI inputs show too. */
+    private void chooseKidsApps() {
+        List<Apps.App> every = Apps.load(this, dockApps, pinnedApps, hiddenApps, 0);
+        Set<String> allowed = Kids.apps(this);
+        String[] labels = new String[every.size() + 2];
+        boolean[] on = new boolean[labels.length];
+        labels[0] = getString(R.string.kids_channels);
+        on[0] = Kids.channels(this);
+        labels[1] = getString(R.string.kids_inputs);
+        on[1] = Kids.inputs(this);
+        for (int i = 0; i < every.size(); i++) {
+            labels[i + 2] = every.get(i).label;
+            on[i + 2] = allowed.contains(every.get(i).pkg);
+        }
+        dialog(R.string.kids_apps).setMultiChoiceItems(labels, on, (d, i, checked) -> {
+            if (i == 0) Kids.setChannels(this, checked);
+            else if (i == 1) Kids.setInputs(this, checked);
+            else {
+                Set<String> now = Kids.apps(this);
+                if (checked) now.add(every.get(i - 2).pkg);
+                else now.remove(every.get(i - 2).pkg);
+                Kids.setApps(this, now);
+            }
+        }).setPositiveButton(R.string.done, (d, w) -> kidsChanged())
+                .setOnDismissListener(d -> kidsChanged()).show();
+    }
+
+    private void chooseBedtime() {
+        int[] times = {-1, 19 * 60 + 30, 20 * 60, 20 * 60 + 30, 21 * 60, 21 * 60 + 30, 22 * 60, 22 * 60 + 30, 23 * 60};
+        String[] labels = new String[times.length];
+        int checked = 0;
+        for (int i = 0; i < times.length; i++) {
+            labels[i] = times[i] < 0 ? getString(R.string.kids_bedtime_none)
+                    : String.format(Locale.ROOT, "%02d:%02d", times[i] / 60, times[i] % 60);
+            if (times[i] == Kids.bedtime(this)) checked = i;
+        }
+        dialog(R.string.kids_bedtime_choose).setSingleChoiceItems(labels, checked, (d, which) -> {
+            Kids.setBedtime(this, times[which]);
+            d.dismiss();
+            kidsChanged();
+        }).show();
+    }
+
+    /** The profile changed: rebuild what it filters. */
+    private void kidsChanged() {
+        inputsKey = Collections.emptyList();
+        loadApps();
+        buildInputs();
+        restoreFocus();
+    }
+
+    /** The screensaver: the landscape, or the photos in the NAS folder. Saves on the press. */
+    private void chooseDream() {
+        String[] labels = {getString(R.string.dream_landscape),
+                getString(R.string.dream_photos, Dream.photoDir(Sync.config(this)))};
+        int checked = Dream.PHOTOS.equals(Dream.mode(this)) ? 1 : 0;
+        dialog(R.string.customize_dream).setSingleChoiceItems(labels, checked, (d, which) -> {
+            Dream.setMode(this, which == 1 ? Dream.PHOTOS : Dream.LANDSCAPE);
+            SharedSettings.touched(this);
+            if (which == 1 && !Sync.config(this).usable()) {
+                Toast.makeText(this, R.string.dream_needs_nas, Toast.LENGTH_LONG).show();
+            }
+            d.dismiss();
+        }).show();
+    }
+
+    private void refreshCasa() {
+        if (resumed && !appsOpen && rows.contains(ROW_HOME)) {
+            buildRows();
+            restoreFocus();
+        }
+    }
+
+    /** Another TV changed the house's settings: take its favourites, rows, place and landscape. */
+    private void reloadShared() {
+        String savedDock = prefs.getString("dock", null);
+        if (savedDock != null) dockApps = split(savedDock);
+        rows = split(prefs.getString("rows", String.join(",", rows)));
+        boolean wasAt = located;
+        double oldLat = lat, oldLon = lon;
+        loadPlace();
+        if (located && (!wasAt || oldLat != lat || oldLon != lon)) {
+            weather.setText(weatherLine(""));
+            handler.removeCallbacks(weatherTick);
+            handler.post(weatherTick);
+        }
+        applyLand();
+        findLandIfDue();
+        if (resumed) {
+            loadApps();
+            restoreFocus();
+        } else {
+            rowsStale = true;
+        }
+    }
+
+    /** Where the TV is, from Personalizza or else cosy.properties: weather, sun times and landscape follow it. */
+    private void loadPlace() {
+        Place p = Place.current(this);
+        located = p != null;
+        place = p != null ? p.name : "";
+        lat = p != null ? p.lat : 0;
+        lon = p != null ? p.lon : 0;
+    }
+
+    /** Type a town, pick it from what Open-Meteo finds: weather, sun and landscape move there. */
+    private void choosePlace() {
+        EditText edit = new EditText(this);
+        edit.setSingleLine(true);
+        edit.setHint(R.string.place_hint);
+        edit.setText(place);
+        dialog(R.string.customize_place).setView(edit)
+                .setPositiveButton(R.string.place_search, (d, w) -> {
+                    String q = edit.getText().toString().trim();
+                    if (q.isEmpty()) return;
+                    new Thread(() -> {
+                        List<Place.Found> found;
+                        try {
+                            found = Place.search(q);
+                        } catch (Exception e) {
+                            found = null;
+                        }
+                        List<Place.Found> results = found;
+                        handler.post(() -> showPlaces(q, results));
+                    }, "place-search").start();
+                })
+                .setNegativeButton(android.R.string.cancel, null).show();
+    }
+
+    private void showPlaces(String query, List<Place.Found> found) {
+        if (isFinishing()) return;
+        if (found == null) {
+            Toast.makeText(this, R.string.place_offline, Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (found.isEmpty()) {
+            Toast.makeText(this, getString(R.string.place_none, query), Toast.LENGTH_LONG).show();
+            return;
+        }
+        String[] labels = new String[found.size()];
+        for (int i = 0; i < labels.length; i++) {
+            Place.Found f = found.get(i);
+            labels[i] = f.where.isEmpty() ? f.place.name : f.place.name + " — " + f.where;
+        }
+        dialog(R.string.place_pick).setItems(labels, (d, which) -> {
+            Place.save(this, found.get(which).place);
+            SharedSettings.touched(this);
+            loadPlace();
+            // A new place: the old weather and landscape are someone else's.
+            Weather.forget(this);
+            weather.setText(weatherLine(""));
+            handler.removeCallbacks(weatherTick);
+            if (located) handler.post(weatherTick);
+            applyLand();
+            findLandIfDue();
+            tick();
+            Toast.makeText(this, getString(R.string.place_saved, place), Toast.LENGTH_SHORT).show();
+        }).show();
+    }
+
+    private static final Land.Kind[] LANDS = Land.Kind.values();
+
+    private String landName(Land.Kind k) {
+        switch (k) {
+            case MOUNTAINS:
+                return getString(R.string.land_mountains);
+            case SEA:
+                return getString(R.string.land_sea);
+            case PLAINS:
+                return getString(R.string.land_plains);
+            case LAKE:
+                return getString(R.string.land_lake);
+            default:
+                return getString(R.string.land_hills);
+        }
+    }
+
+    /** Automatic, which names what it found here, or one of the landscapes. Saves on the press. */
+    private void chooseLand() {
+        String[] labels = new String[LANDS.length + 1];
+        Land.Kind found = located ? Terrain.found(this, lat, lon) : null;
+        labels[0] = found != null ? getString(R.string.land_auto_found, landName(found))
+                : getString(located ? R.string.land_auto_pending : R.string.land_auto_no_place);
+        for (int i = 0; i < LANDS.length; i++) labels[i + 1] = landName(LANDS[i]);
+        String choice = Terrain.choice(this);
+        int checked = 0;
+        for (int i = 0; i < LANDS.length; i++) if (LANDS[i].name().equals(choice)) checked = i + 1;
+        dialog(R.string.customize_land).setSingleChoiceItems(labels, checked, (d, which) -> {
+            Terrain.choose(this, which == 0 ? "auto" : LANDS[which - 1].name());
+            SharedSettings.touched(this);
+            forcedLand = null;
+            applyLand();
+            findLandIfDue();
+            d.dismiss();
         }).show();
     }
 
     private String rowName(String id) {
         return getString(ROW_FAVORITES.equals(id) ? R.string.row_favorites
                 : ROW_CHANNELS.equals(id) ? R.string.row_channels
-                : ROW_RECENT.equals(id) ? R.string.row_recent : R.string.row_devices);
+                : ROW_RECENT.equals(id) ? R.string.row_recent
+                : ROW_HOME.equals(id) ? R.string.row_home : R.string.row_devices);
     }
 
     private void saveRows() {
         prefs.edit().putString("rows", String.join(",", rows)).apply();
+        SharedSettings.touched(this);
         lastRow = 0;
         lastCol = 0;
         buildRows();
@@ -797,7 +1306,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
 
     /** Every tick saves at once: on a long list the remote may never reach a button at the bottom. */
     private void chooseRows() {
-        String[] all = {ROW_FAVORITES, ROW_CHANNELS, ROW_DEVICES, ROW_RECENT};
+        String[] all = {ROW_FAVORITES, ROW_CHANNELS, ROW_DEVICES, ROW_RECENT, ROW_HOME};
         String[] labels = new String[all.length];
         boolean[] on = new boolean[all.length];
         for (int i = 0; i < all.length; i++) {
@@ -841,11 +1350,21 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         }
         dialog(R.string.order_hint).setItems(names.toArray(new String[0]), (d, i) -> {
             if (i > 0) pkgs.add(i - 1, pkgs.remove(i));
-            dockApps = pkgs;
-            prefs.edit().putString("dock", String.join(",", pkgs)).apply();
+            // Apps that are hidden or not installed keep their place at the end, for when they return.
+            List<String> next = new ArrayList<>(pkgs);
+            for (String pkg : dockApps) if (!next.contains(pkg)) next.add(pkg);
+            dockApps = next;
+            prefs.edit().putString("dock", String.join(",", next)).apply();
+            SharedSettings.touched(this);
             buildRows();
             orderFavorites();
         }).setPositiveButton(android.R.string.ok, null).show();
+    }
+
+    /** Whether a package is a tile: installed, launchable and not hidden. */
+    private boolean isShown(String pkg) {
+        for (Apps.App a : allApps) if (a.pkg.equals(pkg)) return true;
+        return false;
     }
 
     /** The same: a tick saves at once and the row behind the list changes straight away. */
@@ -860,7 +1379,10 @@ public class HomeActivity extends Activity implements SceneView.Listener {
                 .setMultiChoiceItems(labels, on, (d, i, checked) -> {
                     String pkg = allApps.get(i).pkg;
                     List<String> next = new ArrayList<>(dockApps);
-                    if (checked && next.size() >= GRID_COLUMNS) {
+                    // Only the favourites on screen count: hidden or missing apps can't be unticked here.
+                    int shown = 0;
+                    for (String p : next) if (isShown(p)) shown++;
+                    if (checked && shown >= GRID_COLUMNS) {
                         ((AlertDialog) d).getListView().setItemChecked(i, false);
                         Toast.makeText(this, R.string.favorites_limit, Toast.LENGTH_SHORT).show();
                         return;
@@ -869,6 +1391,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
                     else next.remove(pkg);
                     dockApps = next;
                     prefs.edit().putString("dock", String.join(",", next)).apply();
+            SharedSettings.touched(this);
                     buildRows();
                 })
                 .setPositiveButton(R.string.done, null).show();
@@ -965,8 +1488,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
             TvInputInfo info = hdmi.get(i);
             final String id = info.getId();
             String name = inputLabel(info, i);
-            TextTile t = new TextTile(this, name, "", deviceIcon(portKey(id), name), 0xFF5A3E1E, DOCK_REST_ALPHA,
-                    () -> openInput(id));
+            TextTile t = new TextTile(this, name, deviceIcon(portKey(id), name), DOCK_REST_ALPHA, () -> openInput(id));
             t.setOnTileFocused(tile -> stopPreview());
             out.add(t);
         }
@@ -1055,23 +1577,21 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         List<Runnable> actions = new ArrayList<>();
         List<String> key = new ArrayList<>();
 
+        boolean kids = Kids.on(this);
         Intent liveTv = getPackageManager().getLeanbackLaunchIntentForPackage(liveTvPkg);
-        if (liveTv != null) {
+        if (liveTv != null && (!kids || Kids.channels(this))) {
             labels.add(getString(R.string.live_tv));
             actions.add(() -> open(liveTv));
             key.add(String.valueOf(liveTv.getComponent()));
         }
 
         TvInputManager tim = (TvInputManager) getSystemService(TV_INPUT_SERVICE);
-        if (tim != null) {
+        if (tim != null && (!kids || Kids.inputs(this))) {
             List<TvInputInfo> hdmi = hdmiInputs(tim);
             for (int i = 0; i < hdmi.size(); i++) {
                 TvInputInfo info = hdmi.get(i);
-                CharSequence l = info.loadLabel(this);
-                String label = l == null || l.length() == 0 ? "HDMI " + (i + 1) : l.toString();
-                if (!label.toUpperCase(Locale.ROOT).contains("HDMI")) label = "HDMI " + label;
                 final String id = info.getId();
-                label = inputLabel(info, i);
+                String label = inputLabel(info, i);
                 labels.add(label);
                 actions.add(() -> openInput(id));
                 key.add(id);
@@ -1079,7 +1599,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         }
 
         Intent usb = getPackageManager().getLeanbackLaunchIntentForPackage(usbPkg);
-        if (usb != null) {
+        if (usb != null && (!kids || Kids.inputs(this))) {
             labels.add(getString(R.string.usb));
             actions.add(() -> open(usb));
             key.add(String.valueOf(usb.getComponent()));
