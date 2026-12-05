@@ -10,7 +10,7 @@ che tremolano, pioggia, neve e nebbia.
 | `<paesaggio>-day.jpg` | giorno |
 | `<paesaggio>-dusk.jpg` | tramonto |
 | `<paesaggio>-night.jpg` | notte |
-| `<paesaggio>-<stagione>-<momento>.jpg` | facoltative, per stagione: `christmas` (1° dicembre–6 gennaio), `winter`, `spring`, `summer`, `autumn`; per esempio `sea-christmas-day.jpg`. Se manca, si usa la foto del solo momento; a Natale il tramonto usa la notte di Natale |
+| `<paesaggio>-<stagione>-<momento>.jpg` | facoltative, per stagione: `christmas` (1° dicembre–6 gennaio), `easter` (lunedì santo–Pasquetta), `winter`, `spring`, `summer`, `autumn`; per esempio `sea-christmas-day.jpg`. Se manca, si usa la foto del solo momento; a Natale il tramonto usa la notte di Natale |
 
 Paesaggi: `sea`, `mountains`, `lake`, `hills`, `plains`. Le foto vanno nell'app come
 `app/src/main/res/drawable-nodpi/photo_<paesaggio>[_<stagione>]_<momento>.webp` (1920×1080, WebP) e vanno descritte in

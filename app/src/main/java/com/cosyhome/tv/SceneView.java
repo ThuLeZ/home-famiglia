@@ -52,6 +52,7 @@ public class SceneView extends View {
             /* SUMMER    */ {0xFFD6C983, 0xFFADAE62, 0xFF718B47},
             /* AUTUMN    */ {0xFFD9B072, 0xFFB57E47, 0xFF7B4F31},
             /* WINTER    */ {0xFFBAC7CA, 0xFF93A4A9, 0xFF677980},
+            /* EASTER    */ {0xFFB8D592, 0xFF8ABA72, 0xFF5A8C5C},
     };
 
     /** Stars as {x, y, radius, bright}: fixed, so the sky looks the same every night. */
@@ -520,6 +521,7 @@ public class SceneView extends View {
         boolean overcast = s.sky == Season.Fx.RAIN;
         if (backdrop != null) {
             photoFrame(canvas, seconds);
+            if (s.season == Season.EASTER && s.sky != Season.Fx.RAIN) drawPetals(canvas, seconds);
             if (s.sky == Season.Fx.RAIN) drawRain(canvas, seconds);
             else if (s.sky == Season.Fx.SNOW) drawSnow(canvas, seconds);
             canvas.restore();
@@ -536,6 +538,7 @@ public class SceneView extends View {
         if (s.season == Season.HALLOWEEN) drawCandles(canvas, seconds);
         canvas.restore();
         if (s.season == Season.HALLOWEEN) drawBats(canvas, seconds);
+        if (s.season == Season.EASTER && s.sky != Season.Fx.RAIN) drawPetals(canvas, seconds);
         if (s.sky == Season.Fx.RAIN) drawRain(canvas, seconds);
         else if (s.sky == Season.Fx.SNOW) drawSnow(canvas, seconds);
         canvas.restore();
@@ -642,6 +645,28 @@ public class SceneView extends View {
             b.quadTo(x + span * 0.45f, y + 2, x + span, y - span * flap * 0.3f);
             b.quadTo(x + span * 0.5f, y - span * flap, x, y);
             c.drawPath(b, fx);
+        }
+    }
+
+    /** Easter: blossom petals carried on a light breeze, turning as they fall. */
+    private void drawPetals(Canvas c, float s) {
+        int[] colors = {0xFFF8C8D8, 0xFFFFFFFF, 0xFFF6D6E8, 0xFFFFF0B0, 0xFFE8D0F4};
+        for (int i = 0; i < 60; i++) {
+            float depth = (i % 3) / 2f;
+            float size = 5.5f + depth * 6f;
+            float period = 24 - depth * 8;
+            float u = ((s + i * 3.7f) % period) / period;
+            float y = -20 + (H + 40) * u;
+            float x = ((i * 233 + s * (14 + depth * 10)) % (W + 200)) - 100 + 40 * (float) Math.sin(s * 0.6f + i);
+            float turn = s * (40 + (i % 5) * 25) + i * 47;
+            c.save();
+            c.translate(x, y);
+            c.rotate(turn);
+            // Flatter as it turns edge-on, like a real petal.
+            c.scale(1f, 0.35f + 0.65f * Math.abs((float) Math.cos(Math.toRadians(turn * 1.3))));
+            fx.setColor(Scene.alpha(colors[i % colors.length], 0.55f + 0.35f * depth));
+            c.drawOval(-size, -size * 0.6f, size, size * 0.6f, fx);
+            c.restore();
         }
     }
 

@@ -123,7 +123,7 @@ public class PreviewTest {
     @Test
     public void lands() throws IOException {
         String[][] moments = {{"spring", "day", "clear"}, {"summer", "dusk", "clear"}, {"winter", "night", "snow"},
-                {"christmas", "day", "clear"}, {"autumn", "dawn", "fog"}, {"christmas", "night", "clear"}};
+                {"christmas", "day", "clear"}, {"autumn", "dawn", "fog"}, {"christmas", "night", "clear"}, {"easter", "day", "clear"}};
         for (Land.Kind kind : Land.Kind.values()) {
             for (String[] m : moments) {
                 SceneView v = new SceneView(org.robolectric.RuntimeEnvironment.getApplication(), null);

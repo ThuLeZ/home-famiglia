@@ -311,6 +311,13 @@ final class Scene {
         grain(c, shape, 0.28f);
     }
 
+    /** At Easter, a meadow full of pastel spring flowers; nothing in other seasons. */
+    void easterFlowers(Canvas c, Path clip, RectF area, int seed, int n) {
+        if (season != Season.EASTER) return;
+        dabs(c, new Random(seed), clip, area, n, new int[]{lit(0xFFFFFFFF), lit(0xFFF6D04A), lit(0xFFF4A6C2),
+                lit(0xFFC8A6E8), lit(0xFFFFE0A0)}, 1.2f, 2.4f);
+    }
+
     /** Short strokes at an angle over {@code area} inside {@code clip}: rock strata, waves, grass. */
     void strokes(Canvas c, Random r, Path clip, RectF area, int n, int[] colors, float len, float width, float angle) {
         c.save();
@@ -450,6 +457,7 @@ final class Scene {
             case AUTUMN:
                 return 0xFFC9963A;
             case SPRING:
+            case EASTER:
                 return 0xFF7FAE5A;
             case HALLOWEEN:
                 return 0xFF3A2440;

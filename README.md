@@ -4,7 +4,8 @@ Una Home per Android TV, pensata per le Philips su piattaforma `org.droidtv`: il
 trova la TV (colline, montagna, mare, pianura o lago) che cambia con il periodo dell'anno, l'ora e il meteo,
 l'orologio, e sotto le righe che servono davvero.
 
-- **Stagioni in automatico:** Natale dal 1° dicembre al 6 gennaio, Halloween dal 15 al 31 ottobre, e nel
+- **Stagioni in automatico:** Natale dal 1° dicembre al 6 gennaio, Pasqua dal lunedì santo a Pasquetta (petali
+  che cadono e prati fioriti), Halloween dal 15 al 31 ottobre, e nel
   resto dell'anno un paesaggio che cambia colore con la stagione. Giorno e notte seguono il sole.
 - **Paesaggio di casa:** la TV guarda com'è il territorio intorno alla posizione impostata e sceglie da sola
   tra colline, montagna, mare, pianura e lago; si può anche scegliere a mano in Personalizza.
@@ -88,7 +89,7 @@ Per vedere una scena senza aspettare la data giusta:
 adb shell am start -n com.famiglia.home/com.cosyhome.tv.HomeActivity --es season christmas --es fx snow --es phase night
 ```
 
-Valori: `season` christmas, halloween, spring, summer, autumn, winter; `fx` clear, rain, snow, fog; `land`
+Valori: `season` christmas, easter, halloween, spring, summer, autumn, winter; `fx` clear, rain, snow, fog; `land`
 hills, mountains, sea, plains, lake; `phase` dawn,
 day, dusk, night. `auto` torna al comportamento normale.
 

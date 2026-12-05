@@ -129,6 +129,7 @@ final class LakeLand extends Land {
         int meadowColor = Scene.mix(pal.h1, pal.h2, 0.4f);
         s.hill(c, meadow, meadowColor, 760, 940);
         s.texture(c, meadow, new RectF(0, 750, 1920, 960), meadowColor, 45, 8);
+        s.easterFlowers(c, meadow, new RectF(0, 750, 1920, 960), 63, 900);
         s.hill(c, front, pal.h3, 890, 1080);
         s.texture(c, front, new RectF(0, 880, 1920, 1100), pal.h3, 46, 12);
     }

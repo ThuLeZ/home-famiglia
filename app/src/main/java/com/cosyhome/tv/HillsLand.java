@@ -102,6 +102,8 @@ final class HillsLand extends Land {
         s.hill(c, near, l3, 790, 980);
         s.texture(c, near, new RectF(0, 780, 1920, 1000), l3, 4, 9);
         s.rows(c, near, Scene.mix(l3, pal.h3, 0.5f), 0.22f);
+        s.easterFlowers(c, mid, new RectF(0, 680, 1920, 860), 61, 700);
+        s.easterFlowers(c, near, new RectF(0, 790, 1920, 1000), 62, 900);
         bales(s, c);
         s.hill(c, front, l4, 910, 1080);
         s.texture(c, front, new RectF(0, 890, 1920, 1100), l4, 5, 12);
