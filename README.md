@@ -105,6 +105,14 @@ Impostazioni → Preferenze dispositivo → Salvaschermo). In **Personalizza →
 
 L'orologio si sposta di poco ogni minuto, per non segnare gli schermi OLED.
 
+## Foto al posto del disegno
+
+Per il mare il paesaggio è una **fotografia**, una per momento del giorno (alba, giorno, tramonto, notte, e la
+notte di Natale), sempre con la stessa inquadratura; sopra, l'app anima il mare che luccica sotto il sole o la
+luna, le finestre e le luci di Natale che tremolano con i loro riflessi, le stelle, pioggia, neve e nebbia. Le luci
+e le stelle le trova da sola nella foto. Gli altri paesaggi restano disegnati finché non hanno le loro foto: come
+farle è spiegato in `art/README.md`.
+
 ## Paesaggio
 
 Al primo avvio, se è impostata una posizione, la TV chiede a Open-Meteo (lo stesso servizio del meteo) l'altitudine
