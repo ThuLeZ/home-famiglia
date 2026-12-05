@@ -1,5 +1,7 @@
 package com.cosyhome.tv;
 
+import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
@@ -7,7 +9,10 @@ import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RadialGradient;
+import android.graphics.RectF;
 import android.graphics.Shader;
+
+import java.util.Random;
 
 /**
  * What a landscape is drawn with: the moment (phase, season, weather, palette, lift) and the brushes
@@ -248,6 +253,67 @@ final class Scene {
         paint.setColor(pal.glow > 0 ? pal.win : lit(0xFF3A4048));
         c.drawRect(l, t, r, b, paint);
         if (pal.glow > 0) glow(c, (l + r) / 2, (t + b) / 2, Math.max(r - l, b - t) * 0.5f, pal.win, 0.5f * pal.glow);
+    }
+
+    // ---- paint texture --------------------------------------------------------------------------
+
+    private static Bitmap grainTile;
+
+    /** A small tile of random light and dark specks, repeated as a paper-like grain. */
+    private static synchronized Bitmap grainTile() {
+        if (grainTile == null) {
+            int n = 128;
+            int[] px = new int[n * n];
+            Random r = new Random(11);
+            for (int i = 0; i < px.length; i++) {
+                int a = r.nextInt(46);
+                px[i] = r.nextBoolean() ? (a << 24) | 0xFFFFFF : (a << 24);
+            }
+            grainTile = Bitmap.createBitmap(px, n, n, Bitmap.Config.ARGB_8888);
+        }
+        return grainTile;
+    }
+
+    /** Grain over a shape, so a flat fill reads as painted; {@code strength} 0..1. */
+    void grain(Canvas c, Path shape, float strength) {
+        paint.setShader(new BitmapShader(grainTile(), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT));
+        paint.setColor(alpha(0xFF000000, strength));
+        c.drawPath(shape, paint);
+        paint.setShader(null);
+    }
+
+    /**
+     * Brush dabs: {@code n} soft ovals of the given colours scattered over {@code area}, kept inside
+     * {@code clip}. Foliage, scrub, flowers, all from the same seeded hand, so each still is the same.
+     */
+    void dabs(Canvas c, Random r, Path clip, RectF area, int n, int[] colors, float rMin, float rMax) {
+        c.save();
+        if (clip != null) c.clipPath(clip);
+        for (int i = 0; i < n; i++) {
+            float x = area.left + r.nextFloat() * area.width(), y = area.top + r.nextFloat() * area.height();
+            float rx = rMin + r.nextFloat() * (rMax - rMin), ry = rx * (0.55f + r.nextFloat() * 0.35f);
+            paint.setColor(colors[r.nextInt(colors.length)]);
+            c.drawOval(x - rx, y - ry, x + rx, y + ry, paint);
+        }
+        c.restore();
+    }
+
+    /** Short strokes at an angle over {@code area} inside {@code clip}: rock strata, waves, grass. */
+    void strokes(Canvas c, Random r, Path clip, RectF area, int n, int[] colors, float len, float width, float angle) {
+        c.save();
+        if (clip != null) c.clipPath(clip);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        float dx = (float) Math.cos(angle), dy = (float) Math.sin(angle);
+        for (int i = 0; i < n; i++) {
+            float x = area.left + r.nextFloat() * area.width(), y = area.top + r.nextFloat() * area.height();
+            float l = len * (0.5f + r.nextFloat());
+            paint.setStrokeWidth(width * (0.6f + r.nextFloat() * 0.8f));
+            paint.setColor(colors[r.nextInt(colors.length)]);
+            c.drawLine(x, y, x + dx * l, y + dy * l, paint);
+        }
+        paint.setStyle(Paint.Style.FILL);
+        c.restore();
     }
 
     // ---- trees ----------------------------------------------------------------------------------

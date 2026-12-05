@@ -285,37 +285,66 @@ public class SceneView extends View {
 
     // ---- clouds -----------------------------------------------------------------------------------
 
-    /** Three soft clouds at screen resolution, coloured by the light of the phase. */
+    /**
+     * Three cumulus clouds at screen resolution: many overlapping puffs on a flat base, softened, lit
+     * from above and shaded beneath, coloured by the light of the phase; at dawn and dusk their
+     * undersides glow with the low sun.
+     */
     private Bitmap[] cloudSprites(float scale) {
         Phase phase = scene.phase;
-        int top = phase == Phase.DAY ? 0xFFFFFFFF : phase == Phase.DAWN ? 0xFFFFE9E0 : 0xFFFFD6C2;
-        int bottom = phase == Phase.DAY ? 0xFFDCE8F0 : phase == Phase.DAWN ? 0xFFD9A9B6 : 0xFFC98394;
-        float[][][] shapes = {
-                {{140, 110, 70}, {220, 90, 90}, {320, 105, 72}, {400, 125, 48}, {80, 130, 44}},
-                {{110, 120, 50}, {190, 100, 66}, {270, 115, 52}},
-                {{120, 118, 56}, {210, 92, 80}, {300, 108, 64}, {380, 126, 40}},
-        };
-        Bitmap[] out = new Bitmap[shapes.length];
+        int top, bottom, rim;
+        switch (phase) {
+            case DAY:
+                top = 0xFFFFFFFF;
+                bottom = 0xFFC9D6E2;
+                rim = 0xFFFFFFFF;
+                break;
+            case DAWN:
+                top = 0xFFFFEDE4;
+                bottom = 0xFF9E8AA6;
+                rim = 0xFFFFD2B0;
+                break;
+            default:
+                top = 0xFFFFDCC8;
+                bottom = 0xFF8E6A8A;
+                rim = 0xFFFFB27A;
+        }
+        Bitmap[] out = new Bitmap[3];
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setMaskFilter(new BlurMaskFilter(10 * scale, BlurMaskFilter.Blur.NORMAL));
-        for (int i = 0; i < shapes.length; i++) {
+        Random r = new Random(5);
+        for (int i = 0; i < out.length; i++) {
             int w = Math.round(500 * scale), h = Math.round(200 * scale);
             Bitmap b = Bitmap.createBitmap(Math.max(1, w), Math.max(1, h), Bitmap.Config.ARGB_8888);
             Canvas c = new Canvas(b);
             c.scale(scale, scale);
-            p.setShader(new LinearGradient(0, 30, 0, 160, top, bottom, Shader.TileMode.CLAMP));
-            Path cloud = new Path();
-            for (float[] puff : shapes[i]) cloud.addCircle(puff[0], puff[1], puff[2], Path.Direction.CW);
-            // A broad, gently rounded underside, as fair-weather clouds have.
-            float[] first = shapes[i][0], last = shapes[i][shapes[i].length - 1];
-            cloud.addOval(first[0] - first[2] * 0.6f, 118, last[0] + last[2] * 0.6f, 158, Path.Direction.CW);
+            float width = 260 + i * 50, left = (500 - width) / 2, base = 150;
+            // The body: puffs scattered along an uneven dome, bigger towards the middle, on a flat base.
+            Path body = new Path(), light = new Path();
+            int puffs = 9 + i * 3;
+            for (int k = 0; k < puffs; k++) {
+                float t = (k + 0.5f) / puffs;
+                float cx = left + width * t + (r.nextFloat() - 0.5f) * 30;
+                float dome = (float) Math.sin(Math.PI * t);
+                float rad = 20 + 44 * dome * (0.6f + r.nextFloat() * 0.6f);
+                float cy = base - rad * 0.5f - 30 * dome - r.nextFloat() * 14;
+                body.addCircle(cx, cy, rad, Path.Direction.CW);
+                light.addCircle(cx - rad * 0.15f, cy - rad * 0.2f, rad * 0.72f, Path.Direction.CW);
+            }
+            body.addRect(left + 14, base - 30, left + width - 14, base, Path.Direction.CW);
             Path below = new Path();
-            below.addRect(0, 146, 500, 200, Path.Direction.CW);
-            Path soft = new Path();
-            soft.addOval(first[0] - first[2] * 0.6f, 118, last[0] + last[2] * 0.6f, 158, Path.Direction.CW);
-            below.op(soft, Path.Op.DIFFERENCE);
-            cloud.op(below, Path.Op.DIFFERENCE);
-            c.drawPath(cloud, p);
+            below.addRect(0, base, 500, 200, Path.Direction.CW);
+            body.op(below, Path.Op.DIFFERENCE);
+            int under = phase == Phase.DAY ? bottom : Scene.mix(bottom, rim, 0.45f);
+            p.setMaskFilter(new BlurMaskFilter(10 * scale, BlurMaskFilter.Blur.NORMAL));
+            p.setShader(new LinearGradient(0, 20, 0, base, new int[]{top, Scene.mix(top, bottom, 0.4f), under},
+                    new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
+            c.drawPath(body, p);
+            // Sunlight on the upper side of the puffs, soft enough to read as volume, not as shapes.
+            p.setShader(null);
+            p.setMaskFilter(new BlurMaskFilter(16 * scale, BlurMaskFilter.Blur.NORMAL));
+            p.setColor(Scene.alpha(top, 0.45f));
+            light.op(below, Path.Op.DIFFERENCE);
+            c.drawPath(light, p);
             out[i] = b;
         }
         return out;
