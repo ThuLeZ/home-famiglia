@@ -17,22 +17,19 @@ import java.util.List;
  */
 final class Backdrop {
 
-    /** A photo set for one kind of land: one resource per phase, a Christmas night if there is one. */
+    /**
+     * What the animation must know about one land's photos (they all share a framing). The photos
+     * themselves are found by name: photo_&lt;land&gt;_&lt;season&gt;_&lt;phase&gt; first (christmas, winter,
+     * spring, summer, autumn), then photo_&lt;land&gt;_&lt;phase&gt;; dawn, day, dusk, night.
+     */
     private static final class Set {
-        final int dawn, day, dusk, night, christmasNight;
         final float horizon;
         /** Where the water ends on the right, above {@link #shoreY}; below it the water runs full width. */
         final float waterRight, shoreY;
         /** Where the light on the water comes from, by phase: dawn, day, dusk, night. */
         final float[] lightX;
 
-        Set(int dawn, int day, int dusk, int night, int christmasNight, float horizon, float waterRight, float shoreY,
-            float[] lightX) {
-            this.dawn = dawn;
-            this.day = day;
-            this.dusk = dusk;
-            this.night = night;
-            this.christmasNight = christmasNight;
+        Set(float horizon, float waterRight, float shoreY, float[] lightX) {
             this.horizon = horizon;
             this.waterRight = waterRight;
             this.shoreY = shoreY;
@@ -42,9 +39,7 @@ final class Backdrop {
 
     private static Set set(Land.Kind kind) {
         if (kind == Land.Kind.SEA) {
-            return new Set(R.drawable.photo_sea_dawn, R.drawable.photo_sea_day, R.drawable.photo_sea_dusk,
-                    R.drawable.photo_sea_night, R.drawable.photo_sea_christmas_night,
-                    640, 1060, 806, new float[]{1216, 1300, 595, 1444});
+            return new Set(640, 1060, 806, new float[]{1216, 1300, 595, 1444});
         }
         return null;
     }
@@ -74,28 +69,20 @@ final class Backdrop {
     }
 
     /** The photo for this land and moment, decoded to the screen's size, or null to draw the land. */
-    static Backdrop load(Resources res, Land.Kind kind, SceneView.Phase phase, Season season, int width) {
+    static Backdrop load(Resources res, String pkg, Land.Kind kind, SceneView.Phase phase, Season season, int width) {
         Set set = set(kind);
         if (set == null || season == Season.HALLOWEEN) return null;
-        int id;
-        int index;
-        switch (phase) {
-            case DAWN:
-                id = set.dawn;
-                index = 0;
-                break;
-            case DAY:
-                id = set.day;
-                index = 1;
-                break;
-            case DUSK:
-                id = set.dusk;
-                index = 2;
-                break;
-            default:
-                id = season == Season.CHRISTMAS && set.christmasNight != 0 ? set.christmasNight : set.night;
-                index = 3;
+        String land = kind.name().toLowerCase(java.util.Locale.ROOT);
+        String moment = phase.name().toLowerCase(java.util.Locale.ROOT);
+        String time = season.name().toLowerCase(java.util.Locale.ROOT);
+        int id = photo(res, pkg, land + "_" + time + "_" + moment);
+        // At Christmas, until there is a festive dusk, the festive night: the lights are already on.
+        if (id == 0 && season == Season.CHRISTMAS && phase == SceneView.Phase.DUSK) {
+            id = photo(res, pkg, land + "_christmas_night");
         }
+        if (id == 0) id = photo(res, pkg, land + "_" + moment);
+        if (id == 0) return null;
+        int index = phase.ordinal();   // DAWN, DAY, DUSK, NIGHT
         BitmapFactory.Options o = new BitmapFactory.Options();
         o.inScaled = false;
         o.inPreferredConfig = Bitmap.Config.ARGB_8888;
@@ -103,6 +90,10 @@ final class Backdrop {
         if (width > 0 && width <= 1280) o.inSampleSize = 2;
         Bitmap b = BitmapFactory.decodeResource(res, id, o);
         return b == null ? null : new Backdrop(b, set, index);
+    }
+
+    private static int photo(Resources res, String pkg, String name) {
+        return res.getIdentifier("photo_" + name, "drawable", pkg);
     }
 
     /** Whether water lies at this point of the design canvas. */

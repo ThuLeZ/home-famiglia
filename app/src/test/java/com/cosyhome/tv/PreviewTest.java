@@ -142,12 +142,13 @@ public class PreviewTest {
         java.util.Locale.setDefault(java.util.Locale.ITALY);
         PreviewData.install(org.robolectric.RuntimeEnvironment.getApplication());
         String[][] at = {{"hills", "spring", "day"}, {"mountains", "winter", "day"}, {"sea", "summer", "dusk"},
+                {"sea", "spring", "day"}, {"sea", "christmas", "dusk"}, {"sea", "spring", "night"},
                 {"plains", "autumn", "day"}, {"lake", "spring", "night"}};
         for (String[] a : at) {
             Intent i = new Intent().putExtra("land", a[0]).putExtra("season", a[1]).putExtra("phase", a[2])
                     .putExtra("fx", "clear");
             ActivityController<HomeActivity> c = start(i);
-            save(c.get().getWindow().getDecorView(), "home-land-" + a[0]);
+            save(c.get().getWindow().getDecorView(), "home-land-" + a[0] + "-" + a[1] + "-" + a[2]);
             c.pause().stop().destroy();
         }
         // Back to automatic for the other previews: the forced landscape is kept across activities.

@@ -183,7 +183,7 @@ public class SceneView extends View {
         Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(bmp);
         c.scale(w / W, h / H);
-        backdrop = Backdrop.load(getResources(), land.kind, scene.phase, scene.season, w);
+        backdrop = Backdrop.load(getResources(), getContext().getPackageName(), land.kind, scene.phase, scene.season, w);
         if (backdrop != null) {
             drawPhoto(c);
             backdrop.photo = null;

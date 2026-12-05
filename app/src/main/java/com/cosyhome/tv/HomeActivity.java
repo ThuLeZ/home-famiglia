@@ -216,6 +216,9 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         clock = findViewById(R.id.clock);
         date = findViewById(R.id.date);
         weather = findViewById(R.id.weather);
+        ((OutlinedTextView) clock).setOutline(0xFFFFFFFF, 0.035f);
+        ((OutlinedTextView) date).setOutline(0xFFFFFFFF, 0.08f);
+        ((OutlinedTextView) weather).setOutline(0xFFFFFFFF, 0.08f);
         headerTime = findViewById(R.id.headerTime);
         focusedName = findViewById(R.id.focusedName);
         dock = findViewById(R.id.dock);
@@ -393,19 +396,10 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         GlassPanel.setSource(scene.blurred(), glassTint);
         appsPanel.invalidate();
         inputsPanel.invalidate();
-        int text = scene.wantsDarkText() ? 0xFF1A2A37
-                : p == SceneView.Phase.DAY ? 0xFFF4F7FA
-                : p == SceneView.Phase.DAWN ? 0xFFFFF8F0
-                : p == SceneView.Phase.DUSK ? 0xFFFFF4EA : 0xFFEEF0F8;
-        clock.setTextColor(text);
-        date.setTextColor(text);
-        weather.setTextColor((text & 0x00FFFFFF) | 0xD9000000);
-        // Light type gets a soft shadow so it holds on clouds; dark type on a day sky needs none.
-        float blur = scene.wantsDarkText() ? 0f : 12f;
-        int shadow = scene.wantsDarkText() ? 0 : 0x59000000;
-        clock.setShadowLayer(blur, 0f, 2f, shadow);
-        date.setShadowLayer(blur * 0.6f, 0f, 1f, shadow);
-        weather.setShadowLayer(blur * 0.6f, 0f, 1f, shadow);
+        // Black letters edged in white: they read on any sky, drawn or photographed, day or night.
+        clock.setTextColor(0xFF000000);
+        date.setTextColor(0xFF000000);
+        weather.setTextColor(0xFF000000);
     }
 
     private void tick() {

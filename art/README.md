@@ -10,10 +10,10 @@ che tremolano, pioggia, neve e nebbia.
 | `<paesaggio>-day.jpg` | giorno |
 | `<paesaggio>-dusk.jpg` | tramonto |
 | `<paesaggio>-night.jpg` | notte |
-| `<paesaggio>-christmas-night.jpg` | notti dal 1° dicembre al 6 gennaio (facoltativa) |
+| `<paesaggio>-<stagione>-<momento>.jpg` | facoltative, per stagione: `christmas` (1° dicembre–6 gennaio), `winter`, `spring`, `summer`, `autumn`; per esempio `sea-christmas-day.jpg`. Se manca, si usa la foto del solo momento; a Natale il tramonto usa la notte di Natale |
 
 Paesaggi: `sea`, `mountains`, `lake`, `hills`, `plains`. Le foto vanno nell'app come
-`app/src/main/res/drawable-nodpi/photo_<paesaggio>_<momento>.webp` (1920×1080, WebP) e vanno descritte in
+`app/src/main/res/drawable-nodpi/photo_<paesaggio>[_<stagione>]_<momento>.webp` (1920×1080, WebP) e vanno descritte in
 `Backdrop.java`: orizzonte, dove finisce l'acqua, da dove viene la luce sull'acqua in ogni momento.
 
 ## Come farle (Nano Banana o simili)
@@ -60,4 +60,9 @@ Keep exactly the same image: same camera, same composition, same buildings and l
 Natale (sulla notte):
 ```text
 Keep exactly the same image and composition. Add only Christmas: warm fairy lights along the terraces and a lit Christmas tree among the houses, a light dusting of snow on the roofs. Nothing else changes.
+```
+
+Natale di giorno, all'alba o al tramonto (sull'immagine dello stesso momento):
+```text
+Keep exactly the same image: same camera, same composition, same buildings and landscape, nothing moved or added except decorations. Add Christmas: garlands of greenery and red ribbons on balconies and terraces, a decorated Christmas tree among the houses, warm fairy lights along the terraces (softly glowing), a light dusting of snow on the roofs and terraces. Keep the light and the time of day exactly as they are. Keep the upper-left quarter of the sky empty and calm.
 ```
