@@ -91,6 +91,11 @@ final class Ftp implements Closeable {
 
     /** A small file's bytes, or null if it isn't there. */
     byte[] get(String path) throws IOException {
+        return getLarge(path, MAX_FILE);
+    }
+
+    /** A file's bytes up to {@code max}, or null if it isn't there. */
+    byte[] getLarge(String path, long max) throws IOException {
         Socket data = passive();
         ByteArrayOutputStream buf = new ByteArrayOutputStream();
         try {
@@ -100,7 +105,7 @@ final class Ftp implements Closeable {
             byte[] chunk = new byte[8192];
             for (int n; (n = is.read(chunk)) > 0; ) {
                 buf.write(chunk, 0, n);
-                if (buf.size() > MAX_FILE) throw new IOException("file too large: " + path);
+                if (buf.size() > max) throw new IOException("file too large: " + path);
             }
         } finally {
             data.close();

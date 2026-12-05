@@ -48,6 +48,12 @@
     <string name="place_offline">Ricerca non riuscita: la TV è collegata a Internet?</string>
     <string name="place_saved">Posizione: %1$s</string>
 
+    <!-- Salvaschermo -->
+    <string name="customize_dream">Salvaschermo</string>
+    <string name="dream_landscape">Il paesaggio animato, con l\'orologio</string>
+    <string name="dream_photos">Le foto di famiglia dal NAS (cartella %1$s)</string>
+    <string name="dream_needs_nas">Per le foto serve la condivisione con il NAS: Personalizza → Condivisione tra le TV.</string>
+
     <!-- Aggiornamenti -->
     <string name="customize_update">Aggiornamenti (versione %1$s)</string>
     <string name="update_title">Aggiornamento disponibile</string>

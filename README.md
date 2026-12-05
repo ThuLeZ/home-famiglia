@@ -92,6 +92,19 @@ Valori: `season` christmas, halloween, spring, summer, autumn, winter; `fx` clea
 hills, mountains, sea, plains, lake; `phase` dawn,
 day, dusk, night. `auto` torna al comportamento normale.
 
+## Salvaschermo
+
+Quando la TV resta ferma parte il salvaschermo di Home Famiglia (lo imposta `install.sh`; si può cambiare in
+Impostazioni → Preferenze dispositivo → Salvaschermo). In **Personalizza → Salvaschermo** si sceglie:
+
+- **il paesaggio** animato a tutto schermo, con meteo, stagione e ora vere, e un piccolo orologio;
+- **le foto di famiglia** dalla cartella `Foto` dentro la cartella condivisa del NAS (per esempio
+  `HomeFamiglia/Foto`): una ogni 20 secondi, in ordine casuale, con dissolvenza e un lento movimento.
+  JPG, PNG o WebP; quelle scattate in verticale col telefono vengono raddrizzate. Basta copiarle nella
+  cartella dal Mac (Finder → Vai → Connessione al server → `smb://fritz.box`) o dall'app del FRITZ!Box.
+
+L'orologio si sposta di poco ogni minuto, per non segnare gli schermi OLED.
+
 ## Paesaggio
 
 Al primo avvio, se è impostata una posizione, la TV chiede a Open-Meteo (lo stesso servizio del meteo) l'altitudine

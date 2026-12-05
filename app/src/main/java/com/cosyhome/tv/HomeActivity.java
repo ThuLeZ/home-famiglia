@@ -415,30 +415,8 @@ public class HomeActivity extends Activity implements SceneView.Listener {
                 forcedFx != null ? forcedFx : Weather.fx(this, snowAtOrBelow));
     }
 
-    /**
-     * Dawn and dusk straddle the real sunrise and sunset for the configured place, or 07:00 and
-     * 19:00 when no place is set.
-     */
     private SceneView.Phase phaseAt(long now) {
-        long rise, set;
-        if (located) {
-            long[] sun = Sun.riseSet(now, lat, lon);
-            rise = sun[0];
-            set = sun[1];
-        } else {
-            Calendar c = Calendar.getInstance();
-            c.setTimeInMillis(now);
-            c.set(Calendar.HOUR_OF_DAY, 7);
-            c.set(Calendar.MINUTE, 0);
-            c.set(Calendar.SECOND, 0);
-            c.set(Calendar.MILLISECOND, 0);
-            rise = c.getTimeInMillis();
-            set = rise + 12 * 60 * MINUTE_MS;
-        }
-        if (now >= rise - 40 * MINUTE_MS && now < rise + 50 * MINUTE_MS) return SceneView.Phase.DAWN;
-        if (now >= rise + 50 * MINUTE_MS && now < set - 50 * MINUTE_MS) return SceneView.Phase.DAY;
-        if (now >= set - 50 * MINUTE_MS && now < set + 40 * MINUTE_MS) return SceneView.Phase.DUSK;
-        return SceneView.Phase.NIGHT;
+        return Sun.phase(now, located ? new Place(place, lat, lon) : null);
     }
 
     /** The landscape: forced from adb, else chosen in Personalizza, else found for the place. */
@@ -867,6 +845,8 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         actions.add(this::choosePlace);
         labels.add(getString(R.string.customize_land));
         actions.add(this::chooseLand);
+        labels.add(getString(R.string.customize_dream));
+        actions.add(this::chooseDream);
         labels.add(getString(R.string.customize_nas));
         actions.add(() -> startActivity(new Intent(this, NasSettingsActivity.class)));
         labels.add(getString(R.string.customize_update, Updater.installedName(this)));
@@ -919,6 +899,20 @@ public class HomeActivity extends Activity implements SceneView.Listener {
                 })
                 .setNegativeButton(R.string.update_later, (d, w) -> Updater.dismiss(this, release.version))
                 .show();
+    }
+
+    /** The screensaver: the landscape, or the photos in the NAS folder. Saves on the press. */
+    private void chooseDream() {
+        String[] labels = {getString(R.string.dream_landscape),
+                getString(R.string.dream_photos, Dream.photoDir(Sync.config(this)))};
+        int checked = Dream.PHOTOS.equals(Dream.mode(this)) ? 1 : 0;
+        dialog(R.string.customize_dream).setSingleChoiceItems(labels, checked, (d, which) -> {
+            Dream.setMode(this, which == 1 ? Dream.PHOTOS : Dream.LANDSCAPE);
+            if (which == 1 && !Sync.config(this).usable()) {
+                Toast.makeText(this, R.string.dream_needs_nas, Toast.LENGTH_LONG).show();
+            }
+            d.dismiss();
+        }).show();
     }
 
     /** Where the TV is, from Personalizza or else cosy.properties: weather, sun times and landscape follow it. */

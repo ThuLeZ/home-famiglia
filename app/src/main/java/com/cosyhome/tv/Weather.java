@@ -32,6 +32,15 @@ final class Weather {
         return unitMatches(prefs, fahrenheit) ? prefs.getString("text", "") : "";
     }
 
+    /** The temperature in °C at or below which it snows, from cosy.properties. */
+    static double snowThreshold(Context ctx) {
+        try {
+            return Double.parseDouble(ctx.getString(R.string.snow_at_or_below));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
     /** Forgets the last reading: it was for another place. */
     static void forget(Context ctx) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply();
