@@ -294,7 +294,51 @@ public class SceneView extends View {
                 c.drawCircle(st[0], st[1], 1.6f, fx);
             }
         }
+        garlands(c, t, b);
         c.restore();
+        // Christmas: a few slow flakes drifting down, whatever the weather says, unless it already snows.
+        if (s.season == Season.CHRISTMAS && s.sky != Season.Fx.SNOW && s.sky != Season.Fx.RAIN) festiveSnow(c, t);
+    }
+
+    /** Strings of warm bulbs hanging between the houses, each bulb breathing on its own beat. */
+    private void garlands(Canvas c, float t, Backdrop b) {
+        float glow = scene.day() ? 0.55f : 1f;
+        int n = 0;
+        for (float[] g : b.garlands) {
+            float len = (float) Math.hypot(g[2] - g[0], g[3] - g[1]);
+            int bulbs = Math.max(3, (int) (len / 9));
+            float sag = Math.min(10, len * 0.06f);
+            // The wire, faint.
+            android.graphics.Path wire = new android.graphics.Path();
+            wire.moveTo(g[0], g[1]);
+            wire.quadTo((g[0] + g[2]) / 2, (g[1] + g[3]) / 2 + sag * 2, g[2], g[3]);
+            fx.setStyle(Paint.Style.STROKE);
+            fx.setStrokeWidth(1f);
+            fx.setColor(Scene.alpha(0xFF3A3020, 0.35f));
+            c.drawPath(wire, fx);
+            fx.setStyle(Paint.Style.FILL);
+            for (int k = 0; k <= bulbs; k++, n++) {
+                float u = k / (float) bulbs;
+                float x = g[0] + (g[2] - g[0]) * u, y = g[1] + (g[3] - g[1]) * u + sag * 4 * u * (1 - u);
+                float on = 0.55f + 0.45f * (float) Math.sin(t * (1.2f + (n % 5) * 0.31f) + n * 1.7f);
+                int color = n % 4 == 0 ? 0xFFFFF1C4 : n % 7 == 0 ? 0xFFFF8A6A : 0xFFFFD27A;
+                fx.setColor(Scene.alpha(color, 0.32f * on * glow));
+                c.drawCircle(x, y, 6.5f, fx);
+                fx.setColor(Scene.alpha(color, 0.75f + 0.25f * on));
+                c.drawCircle(x, y, 2.4f, fx);
+            }
+        }
+    }
+
+    private void festiveSnow(Canvas c, float s) {
+        for (int i = 0; i < 70; i++) {
+            float depth = (i % 4) / 3f;
+            float r = 1.2f + depth * 2.4f;
+            float y = (i * 151 + s * (18 + depth * 30)) % (H + 20) - 10;
+            float x = ((i * 271) % W) + (16 + depth * 18) * (float) Math.sin(s * (0.35f + depth * 0.3f) + i);
+            fx.setColor(Color.argb(Math.round(90 + depth * 110), 255, 255, 255));
+            c.drawCircle(x, y, r, fx);
+        }
     }
 
     // ---- the still layers -------------------------------------------------------------------------

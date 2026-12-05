@@ -28,8 +28,11 @@ final class Backdrop {
         final float waterRight, shoreY;
         /** Where the light on the water comes from, by phase: dawn, day, dusk, night. */
         final float[] lightX;
+        /** Christmas garlands along roofs and terraces, as {x0, y0, x1, y1}: drawn when the photo isn't festive. */
+        final float[][] garlands;
 
-        Set(float horizon, float waterRight, float shoreY, float[] lightX) {
+        Set(float horizon, float waterRight, float shoreY, float[] lightX, float[][] garlands) {
+            this.garlands = garlands;
             this.horizon = horizon;
             this.waterRight = waterRight;
             this.shoreY = shoreY;
@@ -39,7 +42,10 @@ final class Backdrop {
 
     private static Set set(Land.Kind kind) {
         if (kind == Land.Kind.SEA) {
-            return new Set(640, 1060, 806, new float[]{1216, 1300, 595, 1444});
+            return new Set(640, 1060, 806, new float[]{1216, 1300, 595, 1444}, new float[][]{
+                    {1325, 654, 1400, 654}, {1405, 602, 1520, 602}, {1530, 577, 1715, 577}, {1720, 547, 1860, 547},
+                    {1632, 630, 1755, 630}, {1760, 635, 1910, 635}, {1430, 505, 1500, 505}, {1570, 462, 1685, 462},
+                    {1662, 400, 1760, 400}, {1815, 430, 1915, 430}, {1380, 700, 1630, 700}, {1705, 525, 1725, 525}});
         }
         return null;
     }
@@ -47,6 +53,8 @@ final class Backdrop {
     /** The picture, until it has been painted into the scene's still; then let go, to spare 8 MB. */
     Bitmap photo;
     final float horizon, waterRight, shoreY, lightX;
+    /** Garlands to light over the photo at Christmas, or none when the photo itself is festive. */
+    final float[][] garlands;
     /** Bright warm points in the picture: {x, y, radius, colour}. */
     final List<float[]> lights = new ArrayList<>();
     /** Small bright points in the night sky: {x, y}. */
@@ -54,8 +62,9 @@ final class Backdrop {
     /** Whether the top left, under the clock, is light enough for dark type. */
     final boolean lightCorner;
 
-    private Backdrop(Bitmap photo, Set set, int phase) {
+    private Backdrop(Bitmap photo, Set set, int phase, boolean festive, boolean christmas) {
         this.photo = photo;
+        garlands = christmas && !festive ? set.garlands : new float[0][];
         horizon = set.horizon;
         waterRight = set.waterRight;
         shoreY = set.shoreY;
@@ -76,9 +85,11 @@ final class Backdrop {
         String moment = phase.name().toLowerCase(java.util.Locale.ROOT);
         String time = season.name().toLowerCase(java.util.Locale.ROOT);
         int id = photo(res, pkg, land + "_" + time + "_" + moment);
+        boolean festive = id != 0 && season == Season.CHRISTMAS;
         // At Christmas, until there is a festive dusk, the festive night: the lights are already on.
         if (id == 0 && season == Season.CHRISTMAS && phase == SceneView.Phase.DUSK) {
             id = photo(res, pkg, land + "_christmas_night");
+            festive = id != 0;
         }
         if (id == 0) id = photo(res, pkg, land + "_" + moment);
         if (id == 0) return null;
@@ -89,7 +100,7 @@ final class Backdrop {
         // A 720p TV doesn't need the full 1080p picture.
         if (width > 0 && width <= 1280) o.inSampleSize = 2;
         Bitmap b = BitmapFactory.decodeResource(res, id, o);
-        return b == null ? null : new Backdrop(b, set, index);
+        return b == null ? null : new Backdrop(b, set, index, festive, season == Season.CHRISTMAS);
     }
 
     private static int photo(Resources res, String pkg, String name) {
