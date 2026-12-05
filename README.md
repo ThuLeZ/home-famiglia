@@ -10,6 +10,7 @@ l'orologio, e sotto le righe che servono davvero.
 - **Paesaggio di casa:** la TV guarda com'è il territorio intorno alla posizione impostata e sceglie da sola
   tra colline, montagna, mare, pianura e lago; si può anche scegliere a mano in Personalizza.
 - **Meteo:** pioggia animata se piove, nebbia se c'è nebbia (e d'inverno in pianura). Neve solo a 0 °C o meno. Dati da Open-Meteo, ogni 30 minuti.
+  In **Personalizza → Meteo** si scelgono °C o °F e la soglia della neve (da +3 a −3 °C); valgono per tutte le TV.
 - **Ultimi contenuti:** quello che stavi guardando, con locandina e avanzamento; OK riapre il titolo.
   Per le app che non pubblicano i titoli (molte italiane) compare almeno l'app usata di recente.
   Con il NAS del FRITZ!Box la riga è **condivisa tra tutte le TV di casa**.
@@ -75,7 +76,7 @@ La tua città resta quindi fuori dal repository.
 | Chiave | Cosa fa |
 |---|---|
 | `location.name`, `location.latitude`, `location.longitude` | Città per meteo, alba, tramonto e paesaggio. Si può anche impostare sulla TV, in Personalizza → Posizione, cercando il comune: vale più di questo file |
-| `snow_at_or_below` | Temperatura (°C) a cui o sotto cui nevica, predefinita 0 |
+| `snow_at_or_below` | Temperatura (°C) a cui o sotto cui nevica, predefinita 0. Personalizza → Meteo vale più di questo file |
 | `channels_count` | Quanti canali mostrare, predefinito 6 |
 | `dock` | Preferite iniziali, poi modificabili dalla TV |
 | `hidden` | App mai mostrate |

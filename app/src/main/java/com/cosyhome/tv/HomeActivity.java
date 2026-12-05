@@ -184,14 +184,10 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         liveTvPkg = getString(R.string.live_tv_package);
         usbPkg = getString(R.string.usb_package);
         ambilightAction = getString(R.string.ambilight_action);
-        fahrenheit = "fahrenheit".equalsIgnoreCase(getString(R.string.weather_temperature_unit));
+        fahrenheit = Weather.fahrenheit(this);
+        snowAtOrBelow = Weather.snowThreshold(this);
         loadPlace();
 
-        // Each on its own, so a bad value keeps its default without losing the other.
-        try {
-            snowAtOrBelow = Double.parseDouble(getString(R.string.snow_at_or_below));
-        } catch (NumberFormatException ignored) {
-        }
         try {
             channelCount = Integer.parseInt(getString(R.string.channels_count));
         } catch (NumberFormatException ignored) {
@@ -980,6 +976,8 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         actions.add(this::chooseInputToName);
         labels.add(located ? getString(R.string.customize_place_set, place) : getString(R.string.customize_place));
         actions.add(this::choosePlace);
+        labels.add(getString(R.string.customize_weather, fahrenheit ? "°F" : "°C", degrees(snowAtOrBelow)));
+        actions.add(this::chooseWeather);
         labels.add(getString(R.string.customize_land));
         actions.add(this::chooseLand);
         labels.add(getString(R.string.customize_dream));
@@ -1151,6 +1149,55 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         }).show();
     }
 
+    /** A threshold in °C as the family reads it: in °F when the weather line is. */
+    private String degrees(double celsius) {
+        return fahrenheit ? Math.round(celsius * 9 / 5 + 32) + "°F" : Math.round(celsius) + "°C";
+    }
+
+    /** The weather line's unit and the temperature at which rain turns to snow. */
+    private void chooseWeather() {
+        String[] labels = {getString(R.string.weather_unit, fahrenheit ? "°F" : "°C"),
+                getString(R.string.weather_snow, degrees(snowAtOrBelow))};
+        dialog(R.string.customize_weather_title).setItems(labels, (d, which) -> {
+            if (which == 0) {
+                String[] units = {getString(R.string.weather_celsius), getString(R.string.weather_fahrenheit)};
+                dialog(R.string.weather_unit_title).setSingleChoiceItems(units, fahrenheit ? 1 : 0, (u, w) -> {
+                    Weather.setFahrenheit(this, w == 1);
+                    SharedSettings.touched(this);
+                    weatherChanged();
+                    u.dismiss();
+                }).show();
+            } else {
+                int[] steps = {3, 2, 1, 0, -1, -2, -3};
+                String[] names = new String[steps.length];
+                int checked = 3;
+                for (int i = 0; i < steps.length; i++) {
+                    names[i] = getString(R.string.weather_snow_at, degrees(steps[i]));
+                    if (Math.round(snowAtOrBelow) == steps[i]) checked = i;
+                }
+                dialog(R.string.weather_snow_title).setSingleChoiceItems(names, checked, (u, w) -> {
+                    Weather.setSnowThreshold(this, steps[w]);
+                    SharedSettings.touched(this);
+                    weatherChanged();
+                    u.dismiss();
+                }).show();
+            }
+        }).show();
+    }
+
+    /** Unit or snow changed, here or on another TV: a fresh reading in the new unit, a new sky. */
+    private void weatherChanged() {
+        boolean was = fahrenheit;
+        fahrenheit = Weather.fahrenheit(this);
+        snowAtOrBelow = Weather.snowThreshold(this);
+        if (was != fahrenheit && located) {
+            weather.setText(weatherLine(Weather.cached(this, fahrenheit)));
+            handler.removeCallbacks(weatherTick);
+            handler.post(weatherTick);
+        }
+        tick();
+    }
+
     private void refreshCasa() {
         if (resumed && !appsOpen && rows.contains(ROW_HOME)) {
             buildRows();
@@ -1171,6 +1218,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
             handler.removeCallbacks(weatherTick);
             handler.post(weatherTick);
         }
+        weatherChanged();
         applyLand();
         findLandIfDue();
         if (resumed) {

@@ -92,6 +92,15 @@
 
     <!-- Paesaggio -->
     <string name="customize_land">Paesaggio</string>
+    <string name="customize_weather">Meteo: %1$s, neve da %2$s in giù</string>
+    <string name="customize_weather_title">Meteo</string>
+    <string name="weather_unit">Unità di misura: %1$s</string>
+    <string name="weather_unit_title">Unità di misura</string>
+    <string name="weather_celsius">Gradi Celsius (°C)</string>
+    <string name="weather_fahrenheit">Gradi Fahrenheit (°F)</string>
+    <string name="weather_snow">Soglia della neve: %1$s</string>
+    <string name="weather_snow_title">Nel paesaggio nevica quando fa…</string>
+    <string name="weather_snow_at">%1$s o meno</string>
     <string name="land_auto_found">Automatico: %1$s, in base a dove si trova la TV</string>
     <string name="land_auto_pending">Automatico (in attesa di sapere com\'è il luogo)</string>
     <string name="land_auto_no_place">Automatico (manca la posizione: colline)</string>

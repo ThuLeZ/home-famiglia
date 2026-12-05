@@ -30,7 +30,7 @@ public class SharedSettingsTest {
 
     /** Wipes this "TV": as if the next call came from a different one. */
     private void forget() {
-        for (String p : new String[]{"shared", "home", "place", "terrain", "dream", "weather"}) {
+        for (String p : new String[]{"shared", "home", "place", "terrain", "dream", "weather", "weather_choices"}) {
             ctx.getSharedPreferences(p, Context.MODE_PRIVATE).edit().clear().commit();
         }
         SharedSettings.appliedChanges = false;
@@ -48,6 +48,8 @@ public class SharedSettingsTest {
         ctx.getSharedPreferences("home", Context.MODE_PRIVATE).edit().putString("dock", "a,b,c").commit();
         Place.save(ctx, new Place("Salerno", 40.68, 14.77));
         Terrain.choose(ctx, "SEA");
+        Weather.setFahrenheit(ctx, true);
+        Weather.setSnowThreshold(ctx, 2);
         SharedSettings.touched(ctx);
         assertTrue(SharedSettings.pending(ctx));
         String file = SharedSettings.reconcile(ctx, null, "Salotto");
@@ -64,6 +66,8 @@ public class SharedSettingsTest {
         assertEquals("a,b,c", ctx.getSharedPreferences("home", Context.MODE_PRIVATE).getString("dock", ""));
         assertEquals("Salerno", Place.current(ctx).name);
         assertEquals("SEA", Terrain.choice(ctx));
+        assertTrue(Weather.fahrenheit(ctx));
+        assertEquals(2, Weather.snowThreshold(ctx), 0.01);
         // Taken once only.
         SharedSettings.appliedChanges = false;
         assertNull(SharedSettings.reconcile(ctx, file, "Camera"));
