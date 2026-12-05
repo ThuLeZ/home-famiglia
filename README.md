@@ -195,6 +195,20 @@ OK su una tessera mostra il testo per intero. La riga si sposta o si nasconde co
 I file sul NAS si scrivono dal Mac (Finder → Vai → Connessione al server → `smb://fritz.box`) o con l'app del
 FRITZ!Box sul telefono.
 
+## Profilo bambini
+
+Su una TV, **Personalizza → Profilo bambini**: si sceglie un PIN di 4 cifre, poi le app permesse e se mostrare
+canali TV e ingressi HDMI/USB. Con il profilo attivo:
+
+- la Home mostra solo le app permesse, anche negli ultimi contenuti e nel pannello di tutte le app;
+- Personalizza e le Impostazioni della TV chiedono il PIN; la pressione lunga su un'app non apre più la sua
+  scheda;
+- con un'**ora di dormire** impostata, da quell'ora fino alle 7 la Home mostra solo l'orologio sul paesaggio e
+  «È ora di dormire», senza app.
+
+Il profilo cambia la Home, non blocca la TV: le app si possono ancora aprire con la voce o con i tasti delle
+app sul telecomando. Vale per una sola TV e non passa alle altre.
+
 ## Impostazioni uguali su tutte le TV
 
 Con la condivisione attiva, le TV si passano attraverso il NAS (file `impostazioni.json` nella stessa cartella)

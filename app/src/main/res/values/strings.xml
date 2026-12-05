@@ -58,6 +58,26 @@
     <string name="dream_photos">Le foto di famiglia dal NAS (cartella %1$s)</string>
     <string name="dream_needs_nas">Per le foto serve la condivisione con il NAS: Personalizza → Condivisione tra le TV.</string>
 
+    <!-- Profilo bambini -->
+    <string name="customize_kids">Profilo bambini</string>
+    <string name="customize_kids_on">Profilo bambini (attivo)</string>
+    <string name="kids_apps">App permesse</string>
+    <string name="kids_channels">Canali TV</string>
+    <string name="kids_inputs">Ingressi HDMI e USB</string>
+    <string name="kids_bedtime_choose">Ora di dormire</string>
+    <string name="kids_bedtime_none">Nessuna</string>
+    <string name="kids_bedtime">È ora di dormire. Buonanotte!</string>
+    <string name="kids_change_pin">Cambia PIN</string>
+    <string name="kids_off">Disattiva il profilo bambini</string>
+    <string name="kids_off_done">Profilo bambini disattivato</string>
+    <string name="kids_pin_title">PIN dei genitori</string>
+    <string name="kids_pin_hint">PIN</string>
+    <string name="kids_pin_new">Nuovo PIN di 4 cifre</string>
+    <string name="kids_pin_again">Ripeti il PIN</string>
+    <string name="kids_pin_four">Il PIN deve avere 4 cifre</string>
+    <string name="kids_pin_mismatch">I due PIN non coincidono</string>
+    <string name="kids_pin_wrong">PIN errato</string>
+
     <!-- Aggiornamenti -->
     <string name="customize_update">Aggiornamenti (versione %1$s)</string>
     <string name="update_title">Aggiornamento disponibile</string>

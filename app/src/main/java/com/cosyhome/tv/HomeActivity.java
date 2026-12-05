@@ -234,7 +234,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
             ambilight.setVisibility(View.GONE);
         }
         ambilight.setOnClickListener(v -> open(new Intent(ambilightAction)));
-        findViewById(R.id.settings).setOnClickListener(v -> open(new Intent(Settings.ACTION_SETTINGS)));
+        findViewById(R.id.settings).setOnClickListener(v -> withPin(() -> open(new Intent(Settings.ACTION_SETTINGS))));
         // The header row is the top of the screen: Up goes nowhere rather than wrapping around.
         View.OnKeyListener topRow = (v, keyCode, e) ->
                 e.getAction() == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_UP;
@@ -415,6 +415,11 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         clock.setText(hm);
         headerTime.setText(hm);
         date.setText(new SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale).format(now));
+        // Bedtime begins or ends: the rows come or go.
+        if (Kids.sleeping(this, now.getTime()) != sleepingShown && resumed) {
+            buildRows();
+            restoreFocus();
+        }
         scene.update(forcedPhase != null ? forcedPhase : phaseAt(now.getTime()),
                 forcedSeason != null ? forcedSeason : Season.at(now.getTime()),
                 forcedFx != null ? forcedFx : Weather.fx(this, snowAtOrBelow));
@@ -529,7 +534,10 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         else if (packageSequence < 0) packageSequence = 0;
         // The dock and the first grid row are on screen at once: their banners are decoded now, the rest
         // on a background thread once the tiles are up.
-        List<Apps.App> apps = Apps.load(this, dockApps, pinnedApps, hiddenApps, dockApps.size() + GRID_COLUMNS);
+        List<Apps.App> loaded = Apps.load(this, dockApps, pinnedApps, hiddenApps, dockApps.size() + GRID_COLUMNS);
+        // The children's profile shows only the apps a parent allowed.
+        List<Apps.App> apps = new ArrayList<>();
+        for (Apps.App a : loaded) if (Kids.allows(this, a.pkg)) apps.add(a);
         allApps = apps;
         grid.removeAllViews();
         gridTiles.clear();
@@ -567,8 +575,16 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         dock.removeAllViews();
         rowTiles.clear();
         rowLabels.clear();
+        sleepingShown = Kids.sleeping(this, System.currentTimeMillis());
+        if (sleepingShown) {
+            bedtime();
+            return;
+        }
+        boolean kids = Kids.on(this);
         int contentDp = 0, firstTwoDp = 0, shown = 0;
         for (String id : rows) {
+            if (kids && ROW_CHANNELS.equals(id) && !Kids.channels(this)) continue;
+            if (kids && ROW_DEVICES.equals(id) && !Kids.inputs(this)) continue;
             List<View> tiles = new ArrayList<>();
             int label;
             if (ROW_FAVORITES.equals(id)) {
@@ -587,7 +603,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
                 tiles.addAll(casaTiles());
             } else if (ROW_RECENT.equals(id)) {
                 label = R.string.row_recent;
-                for (WatchNext.Item item : recent) tiles.add(recentTile(item));
+                for (WatchNext.Item item : recent) if (Kids.allows(this, item.pkg)) tiles.add(recentTile(item));
                 for (String pkg : recentApps) {
                     for (Apps.App a : allApps) if (a.pkg.equals(pkg)) tiles.add(homeAppTile(a));
                 }
@@ -617,6 +633,29 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         weather.setTextSize(n <= 1 ? 16f : 15f);
         // Just enough to keep the farmhouse on its ridge above the rows; the rest of the hills go under them.
         scene.setLift(Math.max(0f, 2f * windowDp - 360f));
+    }
+
+    /** Whether the Home shows bedtime now; the minute tick rebuilds the rows when it changes. */
+    private boolean sleepingShown;
+
+    /** Bedtime: no rows, no apps, only the clock over the landscape and a goodnight. */
+    private void bedtime() {
+        if (appsOpen) closeApps();
+        stopPreview();
+        TextView night = sectionLabel(R.string.kids_bedtime);
+        night.setTextSize(22f);
+        night.setGravity(android.view.Gravity.CENTER);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(30);
+        dock.addView(night, lp);
+        ViewGroup.LayoutParams slp = dockScroll.getLayoutParams();
+        slp.height = dp(110);
+        dockScroll.setLayoutParams(slp);
+        clock.setTextSize(132f);
+        date.setTextSize(22f);
+        scene.setLift(0f);
+        dock.requestFocus();
     }
 
     /** Under the rows: everything else, and the way to change the rows themselves. */
@@ -913,7 +952,26 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         return new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert).setTitle(title);
     }
 
+    /** Runs {@code then} at once, or after the right PIN when the children's profile is on. */
+    private void withPin(Runnable then) {
+        if (!Kids.on(this)) {
+            then.run();
+            return;
+        }
+        EditText pin = new EditText(this);
+        pin.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        pin.setHint(R.string.kids_pin_hint);
+        dialog(R.string.kids_pin_title).setView(pin).setPositiveButton(android.R.string.ok, (d, w) -> {
+            if (Kids.pinMatches(this, pin.getText().toString().trim())) then.run();
+            else Toast.makeText(this, R.string.kids_pin_wrong, Toast.LENGTH_SHORT).show();
+        }).setNegativeButton(android.R.string.cancel, null).show();
+    }
+
     private void openCustomize() {
+        withPin(this::openCustomizeUnlocked);
+    }
+
+    private void openCustomizeUnlocked() {
         List<String> labels = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
         labels.add(getString(R.string.customize_favorites));
@@ -934,6 +992,8 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         actions.add(this::chooseDream);
         labels.add(getString(R.string.customize_nas));
         actions.add(() -> startActivity(new Intent(this, NasSettingsActivity.class)));
+        labels.add(getString(Kids.on(this) ? R.string.customize_kids_on : R.string.customize_kids));
+        actions.add(this::kidsMenu);
         labels.add(getString(R.string.customize_update, Updater.installedName(this)));
         actions.add(() -> checkForUpdate(true));
         dialog(R.string.customize).setItems(labels.toArray(new String[0]), (d, which) -> actions.get(which).run()).show();
@@ -984,6 +1044,102 @@ public class HomeActivity extends Activity implements SceneView.Listener {
                 })
                 .setNegativeButton(R.string.update_later, (d, w) -> Updater.dismiss(this, release.version))
                 .show();
+    }
+
+    // ---- the children's profile ------------------------------------------------------------------
+
+    private void kidsMenu() {
+        if (!Kids.on(this)) {
+            askNewPin(pin -> {
+                Kids.turnOn(this, pin);
+                chooseKidsApps();
+            });
+            return;
+        }
+        String[] items = {getString(R.string.kids_apps), getString(R.string.kids_bedtime_choose),
+                getString(R.string.kids_change_pin), getString(R.string.kids_off)};
+        dialog(R.string.customize_kids).setItems(items, (d, which) -> {
+            if (which == 0) chooseKidsApps();
+            else if (which == 1) chooseBedtime();
+            else if (which == 2) askNewPin(pin -> Kids.setPin(this, pin));
+            else {
+                Kids.turnOff(this);
+                kidsChanged();
+                Toast.makeText(this, R.string.kids_off_done, Toast.LENGTH_SHORT).show();
+            }
+        }).show();
+    }
+
+    /** A four-digit PIN, typed twice. */
+    private void askNewPin(java.util.function.Consumer<String> done) {
+        EditText first = new EditText(this);
+        first.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        first.setHint(R.string.kids_pin_new);
+        dialog(R.string.kids_pin_title).setView(first).setPositiveButton(android.R.string.ok, (d, w) -> {
+            String pin = first.getText().toString().trim();
+            if (!pin.matches("[0-9]{4}")) {
+                Toast.makeText(this, R.string.kids_pin_four, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            EditText again = new EditText(this);
+            again.setInputType(first.getInputType());
+            again.setHint(R.string.kids_pin_again);
+            dialog(R.string.kids_pin_title).setView(again).setPositiveButton(android.R.string.ok, (d2, w2) -> {
+                if (pin.equals(again.getText().toString().trim())) done.accept(pin);
+                else Toast.makeText(this, R.string.kids_pin_mismatch, Toast.LENGTH_SHORT).show();
+            }).setNegativeButton(android.R.string.cancel, null).show();
+        }).setNegativeButton(android.R.string.cancel, null).show();
+    }
+
+    /** Which apps the children see, and whether the TV channels and HDMI inputs show too. */
+    private void chooseKidsApps() {
+        List<Apps.App> every = Apps.load(this, dockApps, pinnedApps, hiddenApps, 0);
+        Set<String> allowed = Kids.apps(this);
+        String[] labels = new String[every.size() + 2];
+        boolean[] on = new boolean[labels.length];
+        labels[0] = getString(R.string.kids_channels);
+        on[0] = Kids.channels(this);
+        labels[1] = getString(R.string.kids_inputs);
+        on[1] = Kids.inputs(this);
+        for (int i = 0; i < every.size(); i++) {
+            labels[i + 2] = every.get(i).label;
+            on[i + 2] = allowed.contains(every.get(i).pkg);
+        }
+        dialog(R.string.kids_apps).setMultiChoiceItems(labels, on, (d, i, checked) -> {
+            if (i == 0) Kids.setChannels(this, checked);
+            else if (i == 1) Kids.setInputs(this, checked);
+            else {
+                Set<String> now = Kids.apps(this);
+                if (checked) now.add(every.get(i - 2).pkg);
+                else now.remove(every.get(i - 2).pkg);
+                Kids.setApps(this, now);
+            }
+        }).setPositiveButton(R.string.done, (d, w) -> kidsChanged())
+                .setOnDismissListener(d -> kidsChanged()).show();
+    }
+
+    private void chooseBedtime() {
+        int[] times = {-1, 19 * 60 + 30, 20 * 60, 20 * 60 + 30, 21 * 60, 21 * 60 + 30, 22 * 60, 22 * 60 + 30, 23 * 60};
+        String[] labels = new String[times.length];
+        int checked = 0;
+        for (int i = 0; i < times.length; i++) {
+            labels[i] = times[i] < 0 ? getString(R.string.kids_bedtime_none)
+                    : String.format(Locale.ROOT, "%02d:%02d", times[i] / 60, times[i] % 60);
+            if (times[i] == Kids.bedtime(this)) checked = i;
+        }
+        dialog(R.string.kids_bedtime_choose).setSingleChoiceItems(labels, checked, (d, which) -> {
+            Kids.setBedtime(this, times[which]);
+            d.dismiss();
+            kidsChanged();
+        }).show();
+    }
+
+    /** The profile changed: rebuild what it filters. */
+    private void kidsChanged() {
+        inputsKey = Collections.emptyList();
+        loadApps();
+        buildInputs();
+        restoreFocus();
     }
 
     /** The screensaver: the landscape, or the photos in the NAS folder. Saves on the press. */
@@ -1421,15 +1577,16 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         List<Runnable> actions = new ArrayList<>();
         List<String> key = new ArrayList<>();
 
+        boolean kids = Kids.on(this);
         Intent liveTv = getPackageManager().getLeanbackLaunchIntentForPackage(liveTvPkg);
-        if (liveTv != null) {
+        if (liveTv != null && (!kids || Kids.channels(this))) {
             labels.add(getString(R.string.live_tv));
             actions.add(() -> open(liveTv));
             key.add(String.valueOf(liveTv.getComponent()));
         }
 
         TvInputManager tim = (TvInputManager) getSystemService(TV_INPUT_SERVICE);
-        if (tim != null) {
+        if (tim != null && (!kids || Kids.inputs(this))) {
             List<TvInputInfo> hdmi = hdmiInputs(tim);
             for (int i = 0; i < hdmi.size(); i++) {
                 TvInputInfo info = hdmi.get(i);
@@ -1442,7 +1599,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         }
 
         Intent usb = getPackageManager().getLeanbackLaunchIntentForPackage(usbPkg);
-        if (usb != null) {
+        if (usb != null && (!kids || Kids.inputs(this))) {
             labels.add(getString(R.string.usb));
             actions.add(() -> open(usb));
             key.add(String.valueOf(usb.getComponent()));

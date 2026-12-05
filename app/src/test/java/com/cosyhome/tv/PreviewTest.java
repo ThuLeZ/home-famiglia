@@ -83,6 +83,30 @@ public class PreviewTest {
         c.pause().stop().destroy();
     }
 
+    /** The children's profile: only the allowed apps; then the same TV at bedtime. */
+    @Test
+    public void kids() throws Exception {
+        java.util.Locale.setDefault(java.util.Locale.ITALY);
+        android.content.Context app = org.robolectric.RuntimeEnvironment.getApplication();
+        PreviewData.install(app);
+        Kids.turnOn(app, "1234");
+        Kids.setApps(app, new java.util.HashSet<>(java.util.Arrays.asList("com.disney.disneyplus",
+                "com.google.android.youtube.tv", "it.rai.raiplay")));
+        Intent i = new Intent().putExtra("season", "spring").putExtra("phase", "day").putExtra("fx", "clear")
+                .putExtra("land", "sea");
+        ActivityController<HomeActivity> c = start(i);
+        save(c.get().getWindow().getDecorView(), "kids-profile");
+        c.pause().stop().destroy();
+
+        java.util.Calendar now = java.util.Calendar.getInstance();
+        Kids.setBedtime(app, Math.max(Kids.MORNING + 1, now.get(java.util.Calendar.HOUR_OF_DAY) * 60
+                + now.get(java.util.Calendar.MINUTE)));
+        c = start(i.putExtra("phase", "night"));
+        save(c.get().getWindow().getDecorView(), "kids-bedtime");
+        c.pause().stop().destroy();
+        start(new Intent().putExtra("land", "auto")).pause().stop().destroy();
+    }
+
     /** The landscape alone, without the rows over it. */
     @Test
     public void scenes() throws IOException {

@@ -73,7 +73,10 @@ final class Tile extends FrameLayout {
 
         setOnClickListener(v -> launch());
         setOnLongClickListener(v -> {
-            open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + app.pkg)));
+            // The app's settings page, except in the children's profile.
+            if (!Kids.on(getContext())) {
+                open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + app.pkg)));
+            }
             return true;
         });
         setOnFocusChangeListener((v, focused) -> {
