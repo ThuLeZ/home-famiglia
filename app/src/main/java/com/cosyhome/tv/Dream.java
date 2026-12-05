@@ -43,6 +43,8 @@ public class Dream extends DreamService {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private SceneView scene;
     private ImageView[] frames;
+    /** The feast-day frame round the photos: Christmas, Halloween, Easter. */
+    private SeasonFrame border;
     private int front;
     private TextView clock, date;
     private LinearLayout corner;
@@ -50,6 +52,7 @@ public class Dream extends DreamService {
     private int next;
     private volatile boolean running;
     private int shift;
+    private boolean showingPhoto;
 
     static String mode(Context ctx) {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("mode", LANDSCAPE);
@@ -71,6 +74,9 @@ public class Dream extends DreamService {
         root.addView(scene, new FrameLayout.LayoutParams(-1, -1));
         frames = new ImageView[]{photoView(), photoView()};
         for (ImageView f : frames) root.addView(f, new FrameLayout.LayoutParams(-1, -1));
+        border = new SeasonFrame(this, null);
+        border.setVisibility(View.GONE);
+        root.addView(border, new FrameLayout.LayoutParams(-1, -1));
 
         float d = getResources().getDisplayMetrics().density;
         corner = new LinearLayout(this);
@@ -121,6 +127,7 @@ public class Dream extends DreamService {
         running = false;
         handler.removeCallbacksAndMessages(null);
         scene.setRunning(false);
+        border.setRunning(false);
     }
 
     @Override
@@ -138,12 +145,16 @@ public class Dream extends DreamService {
             Locale locale = Locale.getDefault();
             clock.setText(new SimpleDateFormat(DateFormat.is24HourFormat(Dream.this) ? "HH:mm" : "h:mm", locale).format(now));
             date.setText(new SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale).format(now));
-            scene.update(Sun.phase(now.getTime(), Place.current(Dream.this)), Season.at(now.getTime()),
+            Season season = Season.at(now.getTime());
+            if (showingPhoto) border.setSeason(season);
+            scene.update(Sun.phase(now.getTime(), Place.current(Dream.this)), season,
                     Weather.fx(Dream.this, Weather.snowThreshold(Dream.this)));
             float d = getResources().getDisplayMetrics().density;
             shift = (shift + 1) % 8;
-            corner.setTranslationX((shift % 4) * 6 * d);
-            corner.setTranslationY(-(shift / 4) * 8 * d);
+            // Inside the feast-day frame, clear of its pumpkins and eggs in the corners.
+            boolean framed = border.getVisibility() == View.VISIBLE;
+            corner.setTranslationX((shift % 4) * 6 * d + (framed ? 90 * d : 0));
+            corner.setTranslationY(-(shift / 4) * 8 * d - (framed ? 36 * d : 0));
             handler.postDelayed(this, MINUTE_MS - System.currentTimeMillis() % MINUTE_MS + 200);
         }
     };
@@ -206,7 +217,15 @@ public class Dream extends DreamService {
         in.setScaleY(1f);
         in.setTranslationX(0);
         in.bringToFront();
+        border.bringToFront();
         corner.bringToFront();
+        if (!showingPhoto) {
+            showingPhoto = true;
+            border.setSeason(Season.at(System.currentTimeMillis()));
+            border.setRunning(true);
+            handler.removeCallbacks(minute);
+            minute.run();
+        }
         in.animate().alpha(1f).setDuration(1800).start();
         out.animate().alpha(0f).setDuration(1800).start();
         // A slow drift and zoom while it shows, the other way each time.

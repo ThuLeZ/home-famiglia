@@ -102,6 +102,8 @@ Impostazioni → Preferenze dispositivo → Salvaschermo). In **Personalizza →
 - **il paesaggio** animato a tutto schermo, con meteo, stagione e ora vere, e un piccolo orologio;
 - **le foto di famiglia** dalla cartella `Foto` dentro la cartella condivisa del NAS (per esempio
   `HomeFamiglia/Foto`): una ogni 20 secondi, in ordine casuale, con dissolvenza e un lento movimento.
+  A Natale, Halloween e Pasqua le foto hanno una cornice a tema: ghirlanda di abete con palline e lucine
+  che brillano; ragnatele, pipistrelli in volo e zucche accese; fiori di primavera, uova dipinte e una farfalla.
   JPG, PNG o WebP; quelle scattate in verticale col telefono vengono raddrizzate. Basta copiarle nella
   cartella dal Mac (Finder → Vai → Connessione al server → `smb://fritz.box`) o dall'app del FRITZ!Box.
 
