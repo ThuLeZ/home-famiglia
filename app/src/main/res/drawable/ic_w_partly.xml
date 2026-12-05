@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sun behind a cloud: a half sun peeking over a soft cloud line. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.6" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M8.6,9.4a3.4,3.4 0,0 1,6.2 -1.5M9.2,3.6v1.8M3.6,9.2h1.8M5.3,5.3l1.2,1.2M13.1,5.3l-1.2,1.2M7.5,19.5h9.6a3.3,3.3 0,0 0,0.4 -6.6a4.5,4.5 0,0 0,-8.6 1.2a2.7,2.7 0,0 0,-1.4 5.4z" />
+</vector>

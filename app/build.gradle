@@ -50,7 +50,7 @@ android {
          'live_tv_package', 'usb_package', 'ambilight_action',
          'snow_at_or_below', 'channels_count', 'input_names',
          'sync.ftp_host', 'sync.ftp_user', 'sync.ftp_password', 'sync.ftp_dir', 'sync.tv_name',
-         'update_repo'].each { key ->
+         'update_repo', 'calendar_url'].each { key ->
             resValue 'string', key.replace('.', '_'), resString(settings.getProperty(key, ''))
         }
     }

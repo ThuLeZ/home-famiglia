@@ -93,7 +93,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
     private final List<View> gridTiles = new ArrayList<>();
     private static List<Channels.Channel> channels = Collections.emptyList();
     private static final String TAG = "FamigliaHome";
-    private static final String ROW_FAVORITES = "favorites", ROW_CHANNELS = "channels", ROW_DEVICES = "devices", ROW_RECENT = "recent";
+    private static final String ROW_FAVORITES = "favorites", ROW_CHANNELS = "channels", ROW_DEVICES = "devices", ROW_RECENT = "recent", ROW_HOME = "home";
     private static List<WatchNext.Item> recent = Collections.emptyList();
     /** Apps watched lately that publish no titles, shown after the titles in the same row. */
     private static List<String> recentApps = Collections.emptyList();
@@ -173,6 +173,11 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         if (!prefs.getBoolean("rows_v3", false)) {
             rows = split(ROW_RECENT + "," + ROW_FAVORITES + "," + ROW_CHANNELS + "," + ROW_DEVICES);
             prefs.edit().putBoolean("rows_v3", true).putString("rows", String.join(",", rows)).apply();
+        }
+        // Once, when the Casa row arrived: it goes in second, under what you were watching.
+        if (!prefs.getBoolean("rows_v4", false)) {
+            if (!rows.contains(ROW_HOME)) rows.add(Math.min(1, rows.size()), ROW_HOME);
+            prefs.edit().putBoolean("rows_v4", true).putString("rows", String.join(",", rows)).apply();
         }
         pinnedApps = list(R.string.pinned);
         hiddenApps = new HashSet<>(list(R.string.hidden));
@@ -432,6 +437,74 @@ public class HomeActivity extends Activity implements SceneView.Listener {
     private void showWeather(String text) {
         weather.setText(weatherLine(text));
         tick();
+        // The forecast in the Casa row came with it.
+        if (resumed && !appsOpen && rows.contains(ROW_HOME)) {
+            buildRows();
+            restoreFocus();
+        }
+    }
+
+    /**
+     * The Casa row: the family message, then the next events, then the forecast, six columns in all.
+     * Pressing a tile shows its whole text.
+     */
+    private List<View> casaTiles() {
+        List<View> out = new ArrayList<>();
+        float used = 0;
+        String message = Casa.message(this);
+        if (!message.isEmpty()) {
+            out.add(infoTile(message.replace('\n', ' '), R.drawable.ic_message, 2f, message));
+            used += 2;
+        }
+        Calendar today = Calendar.getInstance();
+        for (Agenda.Event e : Casa.events(this)) {
+            if (used + 1.5f > 5) break;   // leave room for at least one day of forecast
+            String when = dayName(e.start, today) + (e.allDay ? "" : " " + DateFormat.getTimeFormat(this).format(new Date(e.start)));
+            out.add(infoTile(when + "  " + e.title, R.drawable.ic_calendar, 1.5f, when + "\n" + e.title));
+            used += 1.5f;
+        }
+        SimpleDateFormat iso = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT);
+        for (Weather.Day d : Weather.days(this)) {
+            if (used + 1 > GRID_COLUMNS) break;
+            String name;
+            try {
+                name = dayName(iso.parse(d.date).getTime(), today);
+            } catch (java.text.ParseException ex) {
+                continue;
+            }
+            String temps = d.max + "° " + d.min + "°";
+            out.add(infoTile(name + "  " + temps, Weather.icon(d.code), 1f,
+                    name + "\n" + Weather.describe(d.code) + ", " + getString(R.string.casa_temps, d.max, d.min)));
+            used++;
+        }
+        return out;
+    }
+
+    private View infoTile(String text, int icon, float weight, String full) {
+        TextTile t = new TextTile(this, text, icon, DOCK_REST_ALPHA,
+                () -> dialog(R.string.row_home).setMessage(full).setPositiveButton(android.R.string.ok, null).show());
+        t.weight = weight;
+        t.setOnTileFocused(tile -> stopPreview());
+        return t;
+    }
+
+    /** "Oggi", "Domani", else the short weekday and date: "sab 12". */
+    private String dayName(long at, Calendar today) {
+        Calendar c = Calendar.getInstance();
+        c.setTimeInMillis(at);
+        int diff = (int) Math.round((startOfDay(c) - startOfDay(today)) / 86_400_000.0);
+        if (diff == 0) return getString(R.string.casa_today);
+        if (diff == 1) return getString(R.string.casa_tomorrow);
+        return new SimpleDateFormat("EEE d", Locale.getDefault()).format(new Date(at));
+    }
+
+    private static long startOfDay(Calendar c) {
+        Calendar d = (Calendar) c.clone();
+        d.set(Calendar.HOUR_OF_DAY, 0);
+        d.set(Calendar.MINUTE, 0);
+        d.set(Calendar.SECOND, 0);
+        d.set(Calendar.MILLISECOND, 0);
+        return d.getTimeInMillis();
     }
 
     private String weatherLine(String reading) {
@@ -509,6 +582,9 @@ public class HomeActivity extends Activity implements SceneView.Listener {
             } else if (ROW_DEVICES.equals(id)) {
                 label = R.string.row_devices;
                 tiles.addAll(deviceTiles());
+            } else if (ROW_HOME.equals(id)) {
+                label = R.string.row_home;
+                tiles.addAll(casaTiles());
             } else if (ROW_RECENT.equals(id)) {
                 label = R.string.row_recent;
                 for (WatchNext.Item item : recent) tiles.add(recentTile(item));
@@ -520,8 +596,9 @@ public class HomeActivity extends Activity implements SceneView.Listener {
             }
             if (tiles.isEmpty()) continue;
             // Channels and HDMI are smaller; HDMI keeps the width of one column instead of stretching.
-            boolean small = ROW_CHANNELS.equals(id) || ROW_DEVICES.equals(id);
-            addHomeRow(label, tiles, small ? SMALL_TILE_DP : LARGE_TILE_DP, ROW_DEVICES.equals(id) ? GRID_COLUMNS : tiles.size());
+            boolean small = ROW_CHANNELS.equals(id) || ROW_DEVICES.equals(id) || ROW_HOME.equals(id);
+            addHomeRow(label, tiles, small ? SMALL_TILE_DP : LARGE_TILE_DP,
+                    ROW_DEVICES.equals(id) || ROW_HOME.equals(id) ? GRID_COLUMNS : tiles.size());
             int rowDp = (small ? SMALL_TILE_DP : LARGE_TILE_DP) + ROW_EXTRA_DP;
             contentDp += rowDp;
             if (shown++ < 2) firstTwoDp += rowDp;
@@ -618,12 +695,15 @@ public class HomeActivity extends Activity implements SceneView.Listener {
             // Straight away with what the other TVs said last time, then again once the NAS answers.
             showRecent(Sync.merge(local, Sync.cached(), launchable, GRID_COLUMNS), launchable, app);
             if (Sync.enabled(app)) {
+                String before = Casa.message(app);
                 showRecent(Sync.merge(local, Sync.exchange(app, local), launchable, GRID_COLUMNS), launchable, app);
+                if (!before.equals(Casa.message(app))) handler.post(this::refreshCasa);
                 if (SharedSettings.appliedChanges) {
                     SharedSettings.appliedChanges = false;
                     handler.post(this::reloadShared);
                 }
             }
+            if (Casa.refreshCalendar(app)) handler.post(this::refreshCasa);
         }, "home-recent").start();
     }
 
@@ -678,7 +758,8 @@ public class HomeActivity extends Activity implements SceneView.Listener {
             final int c = i;
             View t = tiles.get(i);
             // Every row fills the width of the screen, however many tiles it has.
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(tileDp), 1f);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(tileDp),
+                    t instanceof TextTile ? ((TextTile) t).weight : 1f);
             if (i > 0) lp.setMarginStart(dp(14));
             final boolean last = i == tiles.size() - 1;
             View.OnFocusChangeListener inner = t.getOnFocusChangeListener();
@@ -920,6 +1001,13 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         }).show();
     }
 
+    private void refreshCasa() {
+        if (resumed && !appsOpen && rows.contains(ROW_HOME)) {
+            buildRows();
+            restoreFocus();
+        }
+    }
+
     /** Another TV changed the house's settings: take its favourites, rows, place and landscape. */
     private void reloadShared() {
         String savedDock = prefs.getString("dock", null);
@@ -1047,7 +1135,8 @@ public class HomeActivity extends Activity implements SceneView.Listener {
     private String rowName(String id) {
         return getString(ROW_FAVORITES.equals(id) ? R.string.row_favorites
                 : ROW_CHANNELS.equals(id) ? R.string.row_channels
-                : ROW_RECENT.equals(id) ? R.string.row_recent : R.string.row_devices);
+                : ROW_RECENT.equals(id) ? R.string.row_recent
+                : ROW_HOME.equals(id) ? R.string.row_home : R.string.row_devices);
     }
 
     private void saveRows() {
@@ -1061,7 +1150,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
 
     /** Every tick saves at once: on a long list the remote may never reach a button at the bottom. */
     private void chooseRows() {
-        String[] all = {ROW_FAVORITES, ROW_CHANNELS, ROW_DEVICES, ROW_RECENT};
+        String[] all = {ROW_FAVORITES, ROW_CHANNELS, ROW_DEVICES, ROW_RECENT, ROW_HOME};
         String[] labels = new String[all.length];
         boolean[] on = new boolean[all.length];
         for (int i = 0; i < all.length; i++) {

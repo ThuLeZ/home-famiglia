@@ -96,6 +96,30 @@ final class PreviewData {
                     i == 1 ? "Camera" : null));
         }
         set(HomeActivity.class, "recent", items);
+        // What the Home's own refresh will find (nothing, here): already "shown", so it keeps these.
+        set(HomeActivity.class, "recentKey", "/");
+
+        // The Casa row: a family message, two events and the forecast.
+        java.util.Calendar d = java.util.Calendar.getInstance();
+        StringBuilder dates = new StringBuilder();
+        java.text.SimpleDateFormat iso = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT);
+        for (int i = 0; i < 5; i++) {
+            if (i > 0) dates.append(',');
+            dates.append('"').append(iso.format(d.getTime())).append('"');
+            d.add(java.util.Calendar.DAY_OF_MONTH, 1);
+        }
+        ctx.getSharedPreferences("weather", Context.MODE_PRIVATE).edit()
+                .putString("daily", "{\"time\":[" + dates + "],\"weather_code\":[2,61,0,3,71],"
+                        + "\"temperature_2m_max\":[16.2,14,17.8,15,9],\"temperature_2m_min\":[9,8.4,10,7,2]}")
+                .commit();
+        long tonight = now + 6 * 3_600_000L, saturday = now + 3 * 86_400_000L;
+        ctx.getSharedPreferences("casa", Context.MODE_PRIVATE).edit()
+                .putString("message", "Stasera pizza tutti insieme!")
+                .putString("calendars", "https://preview.invalid/famiglia.ics")
+                .putLong("fetched", System.currentTimeMillis())
+                .putString("events", "[{\"start\":" + tonight + ",\"allDay\":false,\"title\":\"Calcetto\"},"
+                        + "{\"start\":" + saturday + ",\"allDay\":true,\"title\":\"Compleanno di Marco\"}]")
+                .commit();
     }
 
     private static void set(Class<?> c, String name, Object value) throws Exception {

@@ -190,6 +190,10 @@ final class Sync {
             String publish = SharedSettings.reconcile(ctx, shared == null ? null : new String(shared, StandardCharsets.UTF_8),
                     tvName(ctx, cfg));
             if (publish != null) ftp.put(cfg.dir + "/" + SharedSettings.FILE, publish.getBytes(StandardCharsets.UTF_8));
+            // The family message and the calendar addresses for the Casa row.
+            byte[] message = ftp.get(cfg.dir + "/" + Casa.MESSAGE_FILE), calendars = ftp.get(cfg.dir + "/" + Casa.CALENDAR_FILE);
+            Casa.fromNas(ctx, message == null ? null : new String(message, StandardCharsets.UTF_8),
+                    calendars == null ? null : new String(calendars, StandardCharsets.UTF_8));
             if (ours != null) {
                 ftp.put(cfg.dir + "/" + mine, encode(tvName(ctx, cfg), ours, now).getBytes(StandardCharsets.UTF_8));
             }

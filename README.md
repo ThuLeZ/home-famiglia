@@ -180,6 +180,21 @@ nome che ha nelle sue impostazioni (Impostazioni → Info → Nome dispositivo),
 pagina. L'FTP non è cifrato, e la password resta nella memoria privata dell'app (e nell'APK, se la metti
 in `cosy.properties`): va bene dentro casa, non esporre l'FTP del FRITZ!Box su Internet.
 
+## La riga «Casa»
+
+Sotto gli ultimi contenuti, una riga con:
+
+- **un messaggio per tutta la famiglia**: il testo di `messaggio.txt` nella cartella condivisa del NAS. Compare
+  su tutte le TV entro un paio di minuti; per toglierlo, svuota o cancella il file;
+- **i prossimi impegni e compleanni** dei prossimi 14 giorni, dal calendario il cui indirizzo iCal è scritto in
+  `calendario.txt` (uno o più indirizzi, uno per riga). Con Google Calendar: Impostazioni del calendario →
+  «Indirizzo segreto in formato iCal». Si aggiornano ogni ora;
+- **le previsioni** di oggi e dei prossimi giorni, con massima e minima.
+
+OK su una tessera mostra il testo per intero. La riga si sposta o si nasconde come le altre, da Personalizza.
+I file sul NAS si scrivono dal Mac (Finder → Vai → Connessione al server → `smb://fritz.box`) o con l'app del
+FRITZ!Box sul telefono.
+
 ## Impostazioni uguali su tutte le TV
 
 Con la condivisione attiva, le TV si passano attraverso il NAS (file `impostazioni.json` nella stessa cartella)

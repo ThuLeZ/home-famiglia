@@ -16,6 +16,10 @@
     <string name="row_channels">Canali live</string>
     <string name="row_devices">Ingressi HDMI</string>
     <string name="row_recent">Ultimi contenuti</string>
+    <string name="row_home">Casa</string>
+    <string name="casa_today">Oggi</string>
+    <string name="casa_tomorrow">Domani</string>
+    <string name="casa_temps">massima %1$d°, minima %2$d°</string>
     <string name="customize">Personalizza</string>
     <string name="customize_rows">Mostra o nascondi le righe</string>
     <string name="customize_order">Cambia l\'ordine delle righe</string>

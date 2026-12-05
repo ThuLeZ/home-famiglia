@@ -41,6 +41,49 @@ final class Weather {
         }
     }
 
+    /** One day of the forecast. */
+    static final class Day {
+        final String date;   // yyyy-MM-dd, local to the place
+        final int code, max, min;
+
+        Day(String date, int code, int max, int min) {
+            this.date = date;
+            this.code = code;
+            this.max = max;
+            this.min = min;
+        }
+    }
+
+    /** The forecast from the last reading, today first; empty until there is one. */
+    static java.util.List<Day> days(Context ctx) {
+        java.util.List<Day> out = new java.util.ArrayList<>();
+        String json = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("daily", "");
+        if (json.isEmpty()) return out;
+        try {
+            JSONObject d = new JSONObject(json);
+            org.json.JSONArray time = d.getJSONArray("time"), code = d.getJSONArray("weather_code"),
+                    max = d.getJSONArray("temperature_2m_max"), min = d.getJSONArray("temperature_2m_min");
+            for (int i = 0; i < time.length(); i++) {
+                out.add(new Day(time.getString(i), code.optInt(i), (int) Math.round(max.optDouble(i)),
+                        (int) Math.round(min.optDouble(i))));
+            }
+        } catch (org.json.JSONException ignored) {
+            // An old or odd reply: no forecast row until the next one.
+        }
+        return out;
+    }
+
+    /** The icon for a WMO weather code. */
+    static int icon(int code) {
+        if (code <= 1) return R.drawable.ic_w_sun;
+        if (code == 2) return R.drawable.ic_w_partly;
+        if (code == 3) return R.drawable.ic_w_cloud;
+        if (code == 45 || code == 48) return R.drawable.ic_w_fog;
+        if ((code >= 71 && code <= 77) || code == 85 || code == 86) return R.drawable.ic_w_snow;
+        if (code >= 95) return R.drawable.ic_w_storm;
+        return R.drawable.ic_w_rain;
+    }
+
     /** Forgets the last reading: it was for another place. */
     static void forget(Context ctx) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply();
@@ -80,18 +123,22 @@ final class Weather {
                 URL url = new URL(String.format(Locale.ROOT,
                         "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f"
                                 + "&current=temperature_2m,weather_code&timezone=auto"
+                                + "&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=5"
                                 + (fahrenheit ? "&temperature_unit=fahrenheit" : ""), lat, lon));
                 conn = (HttpURLConnection) url.openConnection();
                 conn.setConnectTimeout(10_000);
                 conn.setReadTimeout(10_000);
                 if (conn.getResponseCode() != 200) return;
-                JSONObject current = new JSONObject(read(conn.getInputStream())).getJSONObject("current");
+                JSONObject reply = new JSONObject(read(conn.getInputStream()));
+                JSONObject current = reply.getJSONObject("current");
+                JSONObject daily = reply.optJSONObject("daily");
                 double temp = current.getDouble("temperature_2m");
                 int code = current.getInt("weather_code");
                 String text = Math.round(temp) + (fahrenheit ? "°F " : "°C ") + describe(code);
                 SharedPreferences.Editor e = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit();
                 e.putFloat("temp", (float) temp).putInt("code", code).putString("text", text).putString("unit", fahrenheit ? "fahrenheit" : "celsius")
-                        .putLong("at", System.currentTimeMillis()).apply();
+                        .putLong("at", System.currentTimeMillis())
+                        .putString("daily", daily == null ? "" : daily.toString()).apply();
                 main.post(() -> done.accept(text));
             } catch (Exception ignored) {
                 // Offline or a bad reply: keep showing the last reading and try again next time.

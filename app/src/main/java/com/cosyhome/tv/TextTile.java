@@ -28,6 +28,8 @@ final class TextTile extends FrameLayout {
     private static final int FOCUSED = 0xF7FFFFFF, INK = 0xFF15212B;
 
     final String label;
+    /** How many columns of its row it takes. */
+    float weight = 1f;
     private Consumer<TextTile> onFocus;
     private final GradientDrawable bg = new GradientDrawable();
     private final TextView main;
