@@ -76,7 +76,8 @@ jobs:
           path: app/build/previews
 
       - name: Release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && env.SIGNED == 'true'
+        # On every push to main, and when run by hand from the Actions tab (Run workflow) on main.
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && env.SIGNED == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
