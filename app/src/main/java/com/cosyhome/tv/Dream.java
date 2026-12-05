@@ -52,7 +52,6 @@ public class Dream extends DreamService {
     private int next;
     private volatile boolean running;
     private int shift;
-    private boolean showingPhoto;
 
     static String mode(Context ctx) {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("mode", LANDSCAPE);
@@ -118,6 +117,7 @@ public class Dream extends DreamService {
         scene.setLand(Terrain.current(this, place != null ? place.lat : 0, place != null ? place.lon : 0, place != null));
         minute.run();
         scene.setRunning(true);
+        border.setRunning(true);
         if (PHOTOS.equals(mode(this))) loadPhotos();
     }
 
@@ -146,7 +146,7 @@ public class Dream extends DreamService {
             clock.setText(new SimpleDateFormat(DateFormat.is24HourFormat(Dream.this) ? "HH:mm" : "h:mm", locale).format(now));
             date.setText(new SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale).format(now));
             Season season = Season.at(now.getTime());
-            if (showingPhoto) border.setSeason(season);
+            border.setSeason(season);
             scene.update(Sun.phase(now.getTime(), Place.current(Dream.this)), season,
                     Weather.fx(Dream.this, Weather.snowThreshold(Dream.this)));
             float d = getResources().getDisplayMetrics().density;
@@ -219,13 +219,6 @@ public class Dream extends DreamService {
         in.bringToFront();
         border.bringToFront();
         corner.bringToFront();
-        if (!showingPhoto) {
-            showingPhoto = true;
-            border.setSeason(Season.at(System.currentTimeMillis()));
-            border.setRunning(true);
-            handler.removeCallbacks(minute);
-            minute.run();
-        }
         in.animate().alpha(1f).setDuration(1800).start();
         out.animate().alpha(0f).setDuration(1800).start();
         // A slow drift and zoom while it shows, the other way each time.

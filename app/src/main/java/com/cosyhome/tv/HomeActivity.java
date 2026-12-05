@@ -56,6 +56,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
     /** OLED care: the clock layer moves through these dp offsets, one step a minute. */
     private static final int[][] SHIFT_DP = {{0, 0}, {3, 2}, {5, -1}, {2, -4}, {-2, -3}, {-4, 1}, {-1, 4}};
 
+    private SeasonFrame frame;
     private SceneView scene;
     private View homeLayer, appsLayer;
     private TextView clock, date, weather, headerTime, focusedName;
@@ -202,6 +203,11 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         }
 
         scene = findViewById(R.id.scene);
+        // The feast-day frame, over the landscape and its scrim, under the clock and the rows.
+        frame = new SeasonFrame(this, null);
+        frame.setVisibility(View.GONE);
+        ((android.view.ViewGroup) findViewById(R.id.root)).addView(frame, 2,
+                new android.widget.FrameLayout.LayoutParams(-1, -1));
         previewBox = findViewById(R.id.previewBox);
         previewLabel = findViewById(R.id.previewLabel);
         findViewById(R.id.customize).setOnClickListener(v -> openCustomize());
@@ -332,6 +338,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         minuteTick.run();
         if (located) handler.postDelayed(weatherTick, Weather.untilStale(this, fahrenheit));
         scene.setRunning(true);
+        frame.setRunning(true);
         restoreFocus();
     }
 
@@ -343,6 +350,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         handler.removeCallbacks(weatherTick);
         stopPreview();
         scene.setRunning(false);
+        frame.setRunning(false);
     }
 
     /** Out of sight behind an app: give the scene's 8 MB back while Netflix and friends need it. */
@@ -410,8 +418,9 @@ public class HomeActivity extends Activity implements SceneView.Listener {
             buildRows();
             restoreFocus();
         }
-        scene.update(forcedPhase != null ? forcedPhase : phaseAt(now.getTime()),
-                forcedSeason != null ? forcedSeason : Season.at(now.getTime()),
+        Season season = forcedSeason != null ? forcedSeason : Season.at(now.getTime());
+        frame.setSeason(season);
+        scene.update(forcedPhase != null ? forcedPhase : phaseAt(now.getTime()), season,
                 forcedFx != null ? forcedFx : Weather.fx(this, snowAtOrBelow));
     }
 
