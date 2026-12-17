@@ -144,7 +144,6 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         @Override
         public void run() {
             Weather.fetch(HomeActivity.this, lat, lon, fahrenheit, text -> showWeather(text));
-            findLandIfDue();   // a failed first try goes again with the weather
             handler.postDelayed(this, Weather.REFRESH_MS);
         }
     };
@@ -269,7 +268,6 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         showWeatherLine(weatherLine(Weather.cached(this, fahrenheit)));
         readPhaseOverride(getIntent());
         applyLand();
-        findLandIfDue();
 
         Thread channelLoad = new Thread(() -> {
             List<Channels.Channel> found = Channels.first(getApplicationContext(), channelCount);
@@ -468,11 +466,6 @@ public class HomeActivity extends Activity implements SceneView.Listener {
     /** The landscape: forced from adb, else chosen in Personalizza, else found for the place. */
     private void applyLand() {
         scene.setLand(forcedLand != null ? forcedLand : Terrain.current(this, lat, lon, located));
-    }
-
-    /** Asks once what land is around the TV, when there is a place and it isn't known yet. */
-    private void findLandIfDue() {
-        if (located && Terrain.due(this, lat, lon)) Terrain.find(this, lat, lon, kind -> applyLand());
     }
 
     private void showWeather(String text) {
@@ -1122,8 +1115,6 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         actions.add(this::choosePlace);
         labels.add(getString(R.string.customize_weather, fahrenheit ? "°F" : "°C", degrees(snowAtOrBelow)));
         actions.add(this::chooseWeather);
-        labels.add(getString(R.string.customize_land));
-        actions.add(this::chooseLand);
         labels.add(getString(R.string.customize_dream));
         actions.add(this::chooseDream);
         labels.add(getString(R.string.customize_nas));
@@ -1278,7 +1269,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         restoreFocus();
     }
 
-    /** The screensaver: the landscape, or the photos in the NAS folder. Saves on the press. */
+    /** The screensaver: the seasonal background, or the photos in the NAS folder. Saves on the press. */
     private void chooseDream() {
         String[] labels = {getString(R.string.dream_landscape),
                 getString(R.string.dream_photos, Dream.photoDir(Sync.config(this)))};
@@ -1364,7 +1355,6 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         }
         weatherChanged();
         applyLand();
-        findLandIfDue();
         if (resumed) {
             loadApps();
             restoreFocus();
@@ -1431,8 +1421,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
             handler.removeCallbacks(weatherTick);
             if (located) handler.post(weatherTick);
             applyLand();
-            findLandIfDue();
-            tick();
+                tick();
             Toast.makeText(this, getString(R.string.place_saved, place), Toast.LENGTH_SHORT).show();
         }).show();
     }
@@ -1469,8 +1458,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
             SharedSettings.touched(this);
             forcedLand = null;
             applyLand();
-            findLandIfDue();
-            d.dismiss();
+                d.dismiss();
         }).show();
     }
 

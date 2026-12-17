@@ -61,7 +61,7 @@
 
     <!-- Salvaschermo -->
     <string name="customize_dream">Salvaschermo</string>
-    <string name="dream_landscape">Il paesaggio animato, con l\'orologio</string>
+    <string name="dream_landscape">Lo sfondo della stagione, con l\'orologio</string>
     <string name="dream_photos">Le foto di famiglia dal NAS (cartella %1$s)</string>
     <string name="dream_needs_nas">Per le foto serve la condivisione con il NAS: Personalizza → Condivisione tra le TV.</string>
 
