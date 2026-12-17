@@ -118,10 +118,10 @@ public class HomeActivity extends Activity implements SceneView.Listener {
     /** A row's label and the gaps around its tiles. */
     private static final int ROW_EXTRA_DP = 34;
     /**
-     * At most this much of the 540 dp screen holds rows, about two of them: the others scroll into
-     * view, so the clock and the landscape keep the top half.
+     * At most this much of the 540 dp screen holds rows: from just under the date cards to just above
+     * the frame. Two rows show in full, the others scroll into view.
      */
-    private static final int MAX_ROWS_WINDOW_DP = 276;
+    private static final int MAX_ROWS_WINDOW_DP = 320;
     private static final int[] DEVICE_ICONS = {R.drawable.ic_dev_console, R.drawable.ic_dev_decoder,
             R.drawable.ic_dev_soundbar, R.drawable.ic_dev_disc, R.drawable.ic_dev_pc, R.drawable.ic_dev_stick,
             R.drawable.ic_dev_hdmi};
@@ -703,7 +703,8 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         // the landscape clear of them.
         int n = rowTiles.size();
         // Up to two rows and the chips under them; with more, exactly two rows, the rest a scroll away.
-        int windowDp = Math.min(shown <= 2 ? contentDp + 64 : firstTwoDp + 12, MAX_ROWS_WINDOW_DP);
+        // From just under the date to just above the frame: two rows in full, the next one fading in below.
+        int windowDp = Math.min(shown <= 2 ? contentDp + 64 : MAX_ROWS_WINDOW_DP, MAX_ROWS_WINDOW_DP);
         ViewGroup.LayoutParams slp = dockScroll.getLayoutParams();
         slp.height = dp(windowDp);
         dockScroll.setLayoutParams(slp);
