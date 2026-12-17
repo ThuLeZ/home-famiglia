@@ -27,8 +27,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The screensaver: when the TV sits idle, either the Home's landscape full screen, alive with its
- * weather, or the family's photos from the NAS folder (HomeFamiglia/Foto), one after another with a
+ * The screensaver: when the TV sits idle, 4K landscape photos from Wikimedia Commons (the default),
+ * the Home's seasonal background full screen, alive with its weather, or the family's photos from the NAS folder (HomeFamiglia/Foto), one after another with a
  * slow drift and a crossfade. A small clock moves a little every minute, kind to OLED panels.
  * Chosen in Personalizza → Salvaschermo; install.sh makes it the TV's screensaver.
  */
@@ -36,7 +36,8 @@ public class Dream extends DreamService {
 
     private static final String TAG = "FamigliaDream";
     static final String PREFS = "dream";
-    static final String LANDSCAPE = "landscape", PHOTOS = "photos";
+    /** LANDSCAPE is the seasonal background now; "landscape", saved before the 4K photos came, becomes those. */
+    static final String LANDSCAPE = "seasonal", PHOTOS = "photos", WIKI = "wikimedia";
     private static final long PHOTO_MS = 20_000, MINUTE_MS = 60_000;
     private static final long MAX_PHOTO = 25L * 1024 * 1024;
 
@@ -49,12 +50,16 @@ public class Dream extends DreamService {
     private TextView clock, date;
     private LinearLayout corner;
     private final List<String> photos = new ArrayList<>();
+    private final List<WikiPhotos.Photo> wiki = new ArrayList<>();
+    /** Title, author and licence of the Wikimedia photo on screen. */
+    private TextView credit;
     private int next;
     private volatile boolean running;
     private int shift;
 
     static String mode(Context ctx) {
-        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("mode", LANDSCAPE);
+        String mode = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("mode", WIKI);
+        return "landscape".equals(mode) ? WIKI : mode;
     }
 
     static void setMode(Context ctx, String mode) {
@@ -89,6 +94,17 @@ public class Dream extends DreamService {
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
         lp.setMargins(Math.round(56 * d), 0, 0, Math.round(44 * d));
         root.addView(corner, lp);
+        credit = new TextView(this);
+        credit.setTextColor(0xD9FFFFFF);
+        credit.setTextSize(10f);
+        credit.setShadowLayer(6f, 0f, 1f, 0xCC000000);
+        credit.setTypeface(getResources().getFont(R.font.outfit));
+        credit.setSingleLine(true);
+        credit.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        credit.setMaxWidth(Math.round(520 * d));
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
+        clp.setMargins(0, 0, Math.round(40 * d), Math.round(28 * d));
+        root.addView(credit, clp);
         setContentView(root);
     }
 
@@ -119,6 +135,7 @@ public class Dream extends DreamService {
         scene.setRunning(true);
         border.setRunning(true);
         if (PHOTOS.equals(mode(this))) loadPhotos();
+        else if (WIKI.equals(mode(this))) loadWiki();
     }
 
     @Override
@@ -191,6 +208,40 @@ public class Dream extends DreamService {
 
     static String photoDir(Sync.Config cfg) {
         return cfg.dir + "/Foto";
+    }
+
+    // ---- Wikimedia's photos -------------------------------------------------------------------------
+
+    /** Today's list; with none (offline the first time), the seasonal background stays. */
+    private void loadWiki() {
+        Context app = getApplicationContext();
+        new Thread(() -> {
+            List<WikiPhotos.Photo> found = WikiPhotos.today(app);
+            handler.post(() -> {
+                wiki.clear();
+                wiki.addAll(found);
+                if (running && !wiki.isEmpty()) showNextWiki();
+            });
+        }, "dream-wiki").start();
+    }
+
+    private void showNextWiki() {
+        if (!running || wiki.isEmpty()) return;
+        WikiPhotos.Photo photo = wiki.get(next++ % wiki.size());
+        Context app = getApplicationContext();
+        int w = getResources().getDisplayMetrics().widthPixels, h = getResources().getDisplayMetrics().heightPixels;
+        new Thread(() -> {
+            Bitmap b = WikiPhotos.fetch(app, photo, w, h);
+            handler.post(() -> {
+                if (!running) return;
+                if (b != null) {
+                    crossfade(b);
+                    credit.setText(photo.caption());
+                    credit.bringToFront();
+                }
+                handler.postDelayed(this::showNextWiki, b != null ? PHOTO_MS : 2000);
+            });
+        }, "dream-wiki-photo").start();
     }
 
     private void showNext() {

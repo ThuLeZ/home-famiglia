@@ -98,7 +98,11 @@ day, dusk, night. `auto` torna al comportamento normale.
 Quando la TV resta ferma parte il salvaschermo di Home Famiglia (lo imposta `install.sh`; si può cambiare in
 Impostazioni → Preferenze dispositivo → Salvaschermo). In **Personalizza → Salvaschermo** si sceglie:
 
-- **il paesaggio** animato a tutto schermo, con meteo, stagione e ora vere, e un piccolo orologio;
+- **le foto 4K di paesaggi** da Wikimedia Commons (scelta di partenza): foto in evidenza, libere, prese dalla
+  categoria "Featured pictures of landscapes". Ogni giorno la TV ne sceglie una trentina nuove, ne mostra una ogni
+  20 secondi con dissolvenza, e in basso a destra scrive titolo, autore e licenza. Le ultime 40 restano salvate
+  sulla TV, così senza internet il salvaschermo va avanti con quelle;
+- **lo sfondo della stagione**, con meteo e ora vere, e un piccolo orologio;
 - **le foto di famiglia** dalla cartella `Foto` dentro la cartella condivisa del NAS (per esempio
   `HomeFamiglia/Foto`): una ogni 20 secondi, in ordine casuale, con dissolvenza e un lento movimento.
   A Natale, Halloween e Pasqua la Home, il salvaschermo e le foto hanno una cornice a tema: ghirlanda di abete con palline e lucine
