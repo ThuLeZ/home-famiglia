@@ -32,7 +32,8 @@ public class PreviewTest {
     private static final String[][] SCENES = {
             {"spring", "day", "clear"}, {"summer", "dusk", "clear"}, {"autumn", "dawn", "rain"},
             {"winter", "night", "snow"}, {"christmas", "night", "snow"}, {"christmas", "day", "clear"},
-            {"halloween", "night", "clear"},
+            {"halloween", "night", "clear"}, {"christmas", "dusk", "clear"}, {"autumn", "day", "clear"},
+            {"easter", "day", "clear"}, {"summer", "night", "clear"}, {"winter", "day", "fog"},
     };
 
     @Test

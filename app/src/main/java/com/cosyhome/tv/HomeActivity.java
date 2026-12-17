@@ -247,6 +247,9 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         appsPanel = findViewById(R.id.appsPanel);
         inputsPanel = findViewById(R.id.inputsPanel);
         scene.setListener(this);
+        // The Home has no landscape: the season's own background, its effects and the weather.
+        // The screensaver keeps the landscape.
+        scene.setPlain(true);
 
         findViewById(R.id.back).setOnClickListener(v -> closeApps());
         View ambilight = findViewById(R.id.ambilight);
