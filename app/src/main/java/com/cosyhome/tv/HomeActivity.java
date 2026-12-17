@@ -113,15 +113,15 @@ public class HomeActivity extends Activity implements SceneView.Listener {
     private TextView previewLabel;
     private final List<View> actionChips = new ArrayList<>();
     /** Each row's tile height, as in the design: posters, app tiles, channel pills, HDMI chips, Casa cards. */
-    private static final int RECENT_TILE_DP = 98, APP_TILE_DP = 52, CHANNEL_TILE_DP = 34, DEVICE_TILE_DP = 36,
+    private static final int RECENT_TILE_DP = 98, APP_TILE_DP = RECENT_TILE_DP, CHANNEL_TILE_DP = 34, DEVICE_TILE_DP = 36,
             CASA_TILE_DP = 96;
     /** A row's label and the gaps around its tiles. */
     private static final int ROW_EXTRA_DP = 34;
     /**
-     * At most this much of the 540 dp screen holds rows, about two of them: the others scroll into
-     * view, so the clock and the landscape keep the top half.
+     * At most this much of the 540 dp screen holds rows: from just under the date cards to just above
+     * the frame. Two rows show in full, the others scroll into view.
      */
-    private static final int MAX_ROWS_WINDOW_DP = 276;
+    private static final int MAX_ROWS_WINDOW_DP = 320;
     private static final int[] DEVICE_ICONS = {R.drawable.ic_dev_console, R.drawable.ic_dev_decoder,
             R.drawable.ic_dev_soundbar, R.drawable.ic_dev_disc, R.drawable.ic_dev_pc, R.drawable.ic_dev_stick,
             R.drawable.ic_dev_hdmi};
@@ -665,7 +665,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
             if (ROW_FAVORITES.equals(id)) {
                 label = R.string.row_favorites;
                 for (String pkg : dockApps) {
-                    for (Apps.App a : allApps) if (a.pkg.equals(pkg)) tiles.add(homeAppTile(a, true));
+                    for (Apps.App a : allApps) if (a.pkg.equals(pkg)) tiles.add(homeAppTile(a));
                 }
             } else if (ROW_CHANNELS.equals(id)) {
                 label = R.string.row_channels;
@@ -680,17 +680,20 @@ public class HomeActivity extends Activity implements SceneView.Listener {
                 label = R.string.row_recent;
                 for (WatchNext.Item item : recent) if (Kids.allows(this, item.pkg)) tiles.add(recentTile(item));
                 for (String pkg : recentApps) {
-                    for (Apps.App a : allApps) if (a.pkg.equals(pkg)) tiles.add(homeAppTile(a, false));
+                    for (Apps.App a : allApps) if (a.pkg.equals(pkg)) tiles.add(homeAppTile(a));
                 }
             } else {
                 continue;
             }
             if (tiles.isEmpty()) continue;
-            // Channels and HDMI are pills as wide as their names; Casa is three equal cards; the
+            // HDMI chips are as wide as their names; Casa is three equal cards; channels, the
             // posters and the apps share out the width of the screen.
             int tileDp = rowTileDp(id);
-            addHomeRow(label, tiles, tileDp, ROW_HOME.equals(id) ? 3 : tiles.size(),
-                    ROW_CHANNELS.equals(id) || ROW_DEVICES.equals(id));
+            // Channels and favourite apps the same width as the posters, six to the row, however few.
+            int columns = ROW_HOME.equals(id) ? 3
+                    : ROW_CHANNELS.equals(id) || ROW_FAVORITES.equals(id) ? Math.max(GRID_COLUMNS, tiles.size())
+                    : tiles.size();
+            addHomeRow(label, tiles, tileDp, columns, ROW_DEVICES.equals(id));
             int rowDp = tileDp + ROW_EXTRA_DP;
             contentDp += rowDp;
             if (shown++ < 2) firstTwoDp += rowDp;
@@ -700,7 +703,8 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         // the landscape clear of them.
         int n = rowTiles.size();
         // Up to two rows and the chips under them; with more, exactly two rows, the rest a scroll away.
-        int windowDp = Math.min(shown <= 2 ? contentDp + 64 : firstTwoDp + 12, MAX_ROWS_WINDOW_DP);
+        // From just under the date to just above the frame: two rows in full, the next one fading in below.
+        int windowDp = Math.min(shown <= 2 ? contentDp + 64 : MAX_ROWS_WINDOW_DP, MAX_ROWS_WINDOW_DP);
         ViewGroup.LayoutParams slp = dockScroll.getLayoutParams();
         slp.height = dp(windowDp);
         dockScroll.setLayoutParams(slp);
@@ -985,8 +989,8 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         focusTile(lastRow, lastCol);
     }
 
-    private View homeAppTile(Apps.App a, boolean compact) {
-        Tile t = new Tile(this, a, DOCK_REST_ALPHA, compact);
+    private View homeAppTile(Apps.App a) {
+        Tile t = new Tile(this, a, DOCK_REST_ALPHA, true);
         t.setOnTileFocused(tile -> stopPreview());
         return t;
     }

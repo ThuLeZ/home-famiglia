@@ -150,6 +150,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom"
+            android:layout_marginBottom="24dp"
             android:clipChildren="false"
             android:clipToPadding="true"
             android:fadingEdgeLength="14dp"
@@ -173,10 +174,10 @@
     <!-- The focused channel, playing silently. -->
     <FrameLayout
         android:id="@+id/previewBox"
-        android:layout_width="300dp"
-        android:layout_height="170dp"
+        android:layout_width="280dp"
+        android:layout_height="158dp"
         android:layout_gravity="top|end"
-        android:layout_marginTop="34dp"
+        android:layout_marginTop="30dp"
         android:layout_marginEnd="40dp"
         android:background="#FF000000"
         android:foreground="@drawable/preview_edge"

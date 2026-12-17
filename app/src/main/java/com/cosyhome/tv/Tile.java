@@ -32,7 +32,7 @@ final class Tile extends FrameLayout {
     static final int CARD = 0xE0241F19, CARD_TEXT = 0xFFECE0D7, CARD_SUBTEXT = 0xFFD5C4B3, ACCENT = 0xFFE6A85C;
 
     final Apps.App app;
-    private final boolean compact;
+    private final boolean big;
     private final float restAlpha;
     private final float lift;
     private Consumer<Tile> onFocus;
@@ -42,13 +42,13 @@ final class Tile extends FrameLayout {
     }
 
     /**
-     * {@code compact}: the short tile of the App preferite row, a smaller logo over the name, as in
-     * the design.
+     * {@code big}: the tiles of the Home's rows, as tall as the posters of Ultimi contenuti: a real
+     * button, with a big logo over the name.
      */
-    Tile(Context ctx, Apps.App app, float restAlpha, boolean compact) {
+    Tile(Context ctx, Apps.App app, float restAlpha, boolean big) {
         super(ctx);
         this.app = app;
-        this.compact = compact;
+        this.big = big;
         this.restAlpha = restAlpha;
         float d = getResources().getDisplayMetrics().density;
         lift = 8 * d;
@@ -118,10 +118,10 @@ final class Tile extends FrameLayout {
             }
         });
         logo.setClipToOutline(true);
-        LayoutParams blp = compact
-                ? new LayoutParams((int) (46 * d), (int) (26 * d), Gravity.CENTER_HORIZONTAL | Gravity.TOP)
+        LayoutParams blp = big
+                ? new LayoutParams((int) (100 * d), (int) (56 * d), Gravity.CENTER_HORIZONTAL | Gravity.TOP)
                 : new LayoutParams((int) (64 * d), (int) (36 * d), Gravity.CENTER_HORIZONTAL | Gravity.TOP);
-        blp.topMargin = (int) ((compact ? 6 : 10) * d);
+        blp.topMargin = (int) (10 * d);
         addView(logo, blp);
         addView(label(), labelParams(d));
     }
@@ -130,7 +130,7 @@ final class Tile extends FrameLayout {
         TextView label = new TextView(getContext());
         label.setText(app.label);
         label.setTextColor(CARD_TEXT);
-        label.setTextSize(compact ? 11.5f : 12.5f);
+        label.setTextSize(big ? 13f : 12.5f);
         label.setEllipsize(android.text.TextUtils.TruncateAt.END);
         label.setSingleLine(true);
         label.setGravity(Gravity.CENTER);
@@ -141,7 +141,7 @@ final class Tile extends FrameLayout {
 
     private LayoutParams labelParams(float d) {
         LayoutParams llp = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
-        llp.bottomMargin = (int) ((compact ? 5 : 9) * d);
+        llp.bottomMargin = (int) ((big ? 10 : 9) * d);
         llp.leftMargin = llp.rightMargin = (int) (6 * d);
         return llp;
     }
@@ -152,9 +152,9 @@ final class Tile extends FrameLayout {
         removeAllViews();
         ImageView iconView = new ImageView(getContext());
         iconView.setImageDrawable(icon);
-        int size = (int) ((compact ? 22 : 26) * d);
+        int size = (int) ((big ? 40 : 26) * d);
         LayoutParams ilp = new LayoutParams(size, size, Gravity.CENTER);
-        ilp.bottomMargin = (int) ((compact ? 12 : 11) * d);
+        ilp.bottomMargin = (int) ((big ? 16 : 11) * d);
         addView(iconView, ilp);
         addView(label(), labelParams(d));
     }
