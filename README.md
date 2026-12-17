@@ -3,8 +3,7 @@
 Una Home per Android TV, pensata per le Philips su piattaforma `org.droidtv`: uno sfondo sobrio a tema
 con il periodo dell'anno, che cambia con l'ora e il meteo, l'orologio, e sotto le righe che servono davvero.
 
-- **Stagioni in automatico:** Natale dal 1° dicembre al 6 gennaio, Pasqua dal lunedì santo a Pasquetta (petali
-  che cadono e prati fioriti), Halloween dal 15 al 31 ottobre, e nel
+- **Stagioni in automatico:** Natale dal 1° dicembre al 6 gennaio, Pasqua dal lunedì santo a Pasquetta, Halloween dal 15 al 31 ottobre, e nel
   resto dell'anno i colori della stagione. Ogni periodo ha i suoi motivi leggeri e il suo effetto: luci e
   qualche fiocco a Natale, neve d'inverno, petali in primavera e a Pasqua, lucciole d'estate, foglie
   d'autunno, pipistrelli ad Halloween. Giorno e notte seguono il sole; le cornici delle feste restano.
