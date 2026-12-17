@@ -209,6 +209,15 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         ((android.view.ViewGroup) findViewById(R.id.root)).addView(frame, 2,
                 new android.widget.FrameLayout.LayoutParams(-1, -1));
         previewBox = findViewById(R.id.previewBox);
+        // Rounded like the tiles, with a faint edge.
+        final float previewRadius = dp(14);
+        previewBox.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, android.graphics.Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), previewRadius);
+            }
+        });
+        previewBox.setClipToOutline(true);
         previewLabel = findViewById(R.id.previewLabel);
         findViewById(R.id.customize).setOnClickListener(v -> openCustomize());
         findViewById(R.id.customize).setOnKeyListener((v, keyCode, e) ->
@@ -219,8 +228,9 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         date = findViewById(R.id.date);
         weather = findViewById(R.id.weather);
         ((OutlinedTextView) clock).setOutline(0xFFFFFFFF, 0.035f);
-        ((OutlinedTextView) date).setOutline(0xFFFFFFFF, 0.08f);
-        ((OutlinedTextView) weather).setOutline(0xFFFFFFFF, 0.08f);
+        // Date and weather sit on a small dark glass card under the clock: plain light letters.
+        ((OutlinedTextView) date).setOutline(0, 0);
+        ((OutlinedTextView) weather).setOutline(0, 0);
         headerTime = findViewById(R.id.headerTime);
         focusedName = findViewById(R.id.focusedName);
         dock = findViewById(R.id.dock);
@@ -247,7 +257,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         findViewById(R.id.ambilight).setOnKeyListener(topRow);
         findViewById(R.id.settings).setOnKeyListener(topRow);
 
-        weather.setText(weatherLine(Weather.cached(this, fahrenheit)));
+        showWeatherLine(weatherLine(Weather.cached(this, fahrenheit)));
         readPhaseOverride(getIntent());
         applyLand();
         findLandIfDue();
@@ -402,8 +412,8 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         inputsPanel.invalidate();
         // Black letters edged in white: they read on any sky, drawn or photographed, day or night.
         clock.setTextColor(0xFF000000);
-        date.setTextColor(0xFF000000);
-        weather.setTextColor(0xFF000000);
+        date.setTextColor(0xFFFFFFFF);
+        weather.setTextColor(0xFFECE0D7);
     }
 
     private void tick() {
@@ -439,7 +449,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
     }
 
     private void showWeather(String text) {
-        weather.setText(weatherLine(text));
+        showWeatherLine(weatherLine(text));
         tick();
         // The forecast in the Casa row came with it.
         if (resumed && !appsOpen && rows.contains(ROW_HOME)) {
@@ -509,6 +519,21 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         d.set(Calendar.SECOND, 0);
         d.set(Calendar.MILLISECOND, 0);
         return d.getTimeInMillis();
+    }
+
+    /** The weather line, with the icon of the sky outside when there is a reading. */
+    private void showWeatherLine(String line) {
+        weather.setText(line);
+        weather.setVisibility(line.isEmpty() ? View.GONE : View.VISIBLE);
+        int code = Weather.code(this);
+        android.graphics.drawable.Drawable icon = code < 0 || !located ? null : getDrawable(Weather.icon(code));
+        if (icon != null) {
+            int size = dp(18);
+            icon.setBounds(0, 0, size, size);
+            icon.setTint(0xFFECE0D7);
+        }
+        weather.setCompoundDrawablesRelative(icon, null, null, null);
+        weather.setCompoundDrawablePadding(dp(7));
     }
 
     private String weatherLine(String reading) {
@@ -663,11 +688,23 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setClipChildren(false);
         actionChips.clear();
-        int[] labels = {R.string.all_apps_hint, R.string.customize};
-        Runnable[] actions = {this::openApps, this::openCustomize};
+        // As in the design: all apps, Personalizza, Ambilight where the TV has it, the TV's settings.
+        View ambilightButton = findViewById(R.id.ambilight);
+        boolean ambilight = ambilightButton.getVisibility() == View.VISIBLE;
+        int[] labels = ambilight
+                ? new int[]{R.string.all_apps_hint, R.string.customize, R.string.ambilight, R.string.settings}
+                : new int[]{R.string.all_apps_hint, R.string.customize, R.string.settings};
+        int[] icons = ambilight
+                ? new int[]{R.drawable.ic_apps, R.drawable.ic_tune, R.drawable.ic_ambilight, R.drawable.ic_settings}
+                : new int[]{R.drawable.ic_apps, R.drawable.ic_tune, R.drawable.ic_settings};
+        View settingsButton = findViewById(R.id.settings);
+        Runnable[] actions = ambilight
+                ? new Runnable[]{this::openApps, this::openCustomize, ambilightButton::performClick, settingsButton::performClick}
+                : new Runnable[]{this::openApps, this::openCustomize, settingsButton::performClick};
         for (int i = 0; i < labels.length; i++) {
             TextView chip = new TextView(this, null, 0, R.style.Chip);
             chip.setText(labels[i]);
+            chip.setCompoundDrawablesRelativeWithIntrinsicBounds(icons[i], 0, 0, 0);
             final Runnable action = actions[i];
             final int index = i;
             chip.setOnClickListener(v -> action.run());
@@ -919,7 +956,10 @@ public class HomeActivity extends Activity implements SceneView.Listener {
             previewBox.addView(previewView, 0, new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         }
-        previewLabel.setText(ch.name);
+        // "● Rai 1", the dot in the accent colour, like a live broadcast.
+        android.text.SpannableString live = new android.text.SpannableString("●  " + ch.name);
+        live.setSpan(new android.text.style.ForegroundColorSpan(0xFFFFC581), 0, 1, 0);
+        previewLabel.setText(live);
         previewBox.setVisibility(View.VISIBLE);
         previewView.setStreamVolume(0f);
         Log.i(TAG, "preview: tune " + input + " " + uri);
@@ -1200,7 +1240,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         fahrenheit = Weather.fahrenheit(this);
         snowAtOrBelow = Weather.snowThreshold(this);
         if (was != fahrenheit && located) {
-            weather.setText(weatherLine(Weather.cached(this, fahrenheit)));
+            showWeatherLine(weatherLine(Weather.cached(this, fahrenheit)));
             handler.removeCallbacks(weatherTick);
             handler.post(weatherTick);
         }
@@ -1223,7 +1263,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         double oldLat = lat, oldLon = lon;
         loadPlace();
         if (located && (!wasAt || oldLat != lat || oldLon != lon)) {
-            weather.setText(weatherLine(""));
+            showWeatherLine(weatherLine(""));
             handler.removeCallbacks(weatherTick);
             handler.post(weatherTick);
         }
@@ -1292,7 +1332,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
             loadPlace();
             // A new place: the old weather and landscape are someone else's.
             Weather.forget(this);
-            weather.setText(weatherLine(""));
+            showWeatherLine(weatherLine(""));
             handler.removeCallbacks(weatherTick);
             if (located) handler.post(weatherTick);
             applyLand();

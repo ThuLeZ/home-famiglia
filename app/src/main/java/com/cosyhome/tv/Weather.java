@@ -126,6 +126,12 @@ final class Weather {
         return prefs.getString("unit", "celsius").equals(fahrenheit ? "fahrenheit" : "celsius");
     }
 
+    /** The WMO code of the last reading, or -1 before the first one. */
+    static int code(Context ctx) {
+        SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        return prefs.contains("code") ? prefs.getInt("code", 0) : -1;
+    }
+
     /** What is falling outside, from the last reading: clear until there is one. */
     static Season.Fx fx(Context ctx, double snowAtOrBelow) {
         SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);

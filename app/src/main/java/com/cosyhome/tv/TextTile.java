@@ -24,7 +24,7 @@ import java.util.function.Consumer;
 @SuppressLint("ViewConstructor")
 final class TextTile extends FrameLayout {
 
-    private static final int GLASS = 0x4D0E1620, GLASS_EDGE = 0x33FFFFFF;
+    private static final int GLASS = Tile.CARD, GLASS_EDGE = 0x2EFFFFFF;
     private static final int FOCUSED = 0xF7FFFFFF, INK = 0xFF15212B;
 
     final String label;
