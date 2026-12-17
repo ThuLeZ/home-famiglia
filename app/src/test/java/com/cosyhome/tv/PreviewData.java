@@ -108,7 +108,11 @@ final class PreviewData {
             dates.append('"').append(iso.format(d.getTime())).append('"');
             d.add(java.util.Calendar.DAY_OF_MONTH, 1);
         }
+        // Where the TV is, and the sky outside now.
+        Place.save(ctx, new Place("Salerno", 40.68, 14.77));
         ctx.getSharedPreferences("weather", Context.MODE_PRIVATE).edit()
+                .putFloat("temp", 9f).putInt("code", 3).putString("text", "9°C Coperto").putString("unit", "celsius")
+                .putLong("at", System.currentTimeMillis())
                 .putString("daily", "{\"time\":[" + dates + "],\"weather_code\":[2,61,0,3,71],"
                         + "\"temperature_2m_max\":[16.2,14,17.8,15,9],\"temperature_2m_min\":[9,8.4,10,7,2]}")
                 .commit();

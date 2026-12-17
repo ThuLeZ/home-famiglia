@@ -5,7 +5,6 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Outline;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
@@ -35,13 +34,13 @@ final class PosterTile extends FrameLayout {
     /** Small enough to keep: six posters at tile size. Cleared when the row changes. */
     private static final Map<String, Bitmap> CACHE = new HashMap<>();
 
-    PosterTile(Context ctx, WatchNext.Item item, float restAlpha, Runnable action) {
+    /** {@code appName}: the app the title is in, shown after the episode; null or empty for none. */
+    PosterTile(Context ctx, WatchNext.Item item, String appName, float restAlpha, Runnable action) {
         super(ctx);
         float d = getResources().getDisplayMetrics().density;
         final float lift = 8 * d, radius = 12 * d;
         setFocusable(true);
         setClickable(true);
-        setBackgroundColor(0xFF26303C);
         setForeground(ctx.getDrawable(R.drawable.tile_ring));
         setAlpha(restAlpha);
         setContentDescription(item.title);
@@ -53,55 +52,55 @@ final class PosterTile extends FrameLayout {
         });
         setClipToOutline(true);
 
+        // As in the design: the picture on top, then a thin progress line in the accent colour,
+        // then the title and the episode on the card's own dark colour, always readable.
+        int label = Math.round(44 * d), pad = Math.round(9 * d);
+        setBackgroundColor(Tile.CARD);
         ImageView poster = new ImageView(ctx);
         poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        addView(poster, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        LayoutParams plp = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT);
+        plp.bottomMargin = label;
+        addView(poster, plp);
         load(item.poster, poster, (int) (150 * d));
 
-        View shade = new View(ctx);
-        shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-                new int[]{0xE6000000, 0x8C000000, 0x00000000}));
-        addView(shade, new LayoutParams(LayoutParams.MATCH_PARENT, (int) (50 * d), Gravity.BOTTOM));
+        int bar = Math.round(3 * d);
+        if (item.progress > 0) {
+            View track = new View(ctx);
+            track.setBackgroundColor(0x33FFFFFF);
+            LayoutParams tlp = new LayoutParams(LayoutParams.MATCH_PARENT, bar, Gravity.BOTTOM);
+            tlp.bottomMargin = label - bar;
+            addView(track, tlp);
+            View done = new View(ctx) {
+                @Override
+                protected void onMeasure(int w, int h) {
+                    int full = MeasureSpec.getSize(w);
+                    setMeasuredDimension(Math.max(bar, Math.round(full * item.progress)), MeasureSpec.getSize(h));
+                }
+            };
+            done.setBackgroundColor(Tile.ACCENT);
+            addView(done, new LayoutParams(tlp));
+        }
 
         // The title, and under it the episode and, for a title from another TV, where it was watched.
         LinearLayout text = new LinearLayout(ctx);
         text.setOrientation(LinearLayout.VERTICAL);
-        int pad = Math.round(8 * d);
-        text.setPadding(pad, 0, pad, Math.round((item.progress > 0 ? 12 : 7) * d));
-        TextView title = line(item.title, 11.5f, 600, 0xFFFFFFFF);
-        text.addView(title);
+        text.setGravity(Gravity.CENTER_VERTICAL);
+        text.setPadding(pad, 0, pad, 0);
+        text.addView(line(item.title, 12f, 600, 0xFFFFFFFF));
+        // "S2 E4 · RaiPlay": the episode, then the app it is in.
         String sub = item.detail;
+        if (appName != null && !appName.isEmpty()) sub = sub.isEmpty() ? appName : sub + " · " + appName;
         if (item.from != null && !item.from.isEmpty()) {
             String where = ctx.getString(R.string.watched_on, item.from);
             sub = sub.isEmpty() ? where : sub + " · " + where;
         }
-        if (!sub.isEmpty()) text.addView(line(sub, 10f, 400, 0xC7FFFFFF));
-        addView(text, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
-
-        if (item.progress > 0) {
-            // How far through: a thin rounded bar on a faint track, inset from the edges.
-            FrameLayout track = new FrameLayout(ctx);
-            GradientDrawable trackBg = new GradientDrawable();
-            trackBg.setColor(0x47FFFFFF);
-            trackBg.setCornerRadius(2 * d);
-            track.setBackground(trackBg);
-            View bar = new View(ctx) {
-                @Override
-                protected void onMeasure(int w, int h) {
-                    int full = MeasureSpec.getSize(w);
-                    setMeasuredDimension(Math.max(Math.round(3 * d), Math.round(full * item.progress)),
-                            MeasureSpec.getSize(h));
-                }
-            };
-            GradientDrawable barBg = new GradientDrawable();
-            barBg.setColor(0xFFFFFFFF);
-            barBg.setCornerRadius(2 * d);
-            bar.setBackground(barBg);
-            track.addView(bar, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
-            LayoutParams tlp = new LayoutParams(LayoutParams.MATCH_PARENT, Math.round(3 * d), Gravity.BOTTOM);
-            tlp.setMargins(pad, 0, pad, Math.round(6 * d));
-            addView(track, tlp);
+        if (!sub.isEmpty()) {
+            TextView detail = line(sub, 11f, 400, Tile.CARD_SUBTEXT);
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-1, -2);
+            dlp.topMargin = Math.round(4 * d);
+            text.addView(detail, dlp);
         }
+        addView(text, new LayoutParams(LayoutParams.MATCH_PARENT, label - (item.progress > 0 ? bar : 0), Gravity.BOTTOM));
 
         setOnClickListener(v -> action.run());
         setOnFocusChangeListener((v, focused) -> {
@@ -125,7 +124,6 @@ final class PosterTile extends FrameLayout {
         t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         t.setTypeface(getResources().getFont(R.font.outfit));
         t.setFontVariationSettings("'wght' " + weight);
-        t.setShadowLayer(4f, 0f, 1f, 0x80000000);
         return t;
     }
 

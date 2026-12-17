@@ -75,6 +75,8 @@ public class SceneView extends View {
     /** How far the photo sits above its place, to lift the village clear of the rows. */
     private float photoShift;
     private Land land = Land.of(Land.Kind.HILLS);
+    /** The Home's plain seasonal background instead of the landscape: see {@link SeasonBackground}. */
+    private boolean plain;
     private Bitmap still;
     private Bitmap blurred;
     /** Soft cloud shapes, drawn once per still and moved each frame. Null when the sky has none. */
@@ -103,8 +105,16 @@ public class SceneView extends View {
         return land.kind;
     }
 
+    /** No landscape: the season's own background, with its effects and the weather over it. */
+    void setPlain(boolean on) {
+        if (on == plain) return;
+        plain = on;
+        if (still != null) rebuild();
+    }
+
     /** Daytime has a light sky, so the clock switches to dark text; rain dims it again. */
     boolean wantsDarkText() {
+        if (plain) return false;
         if (backdrop != null) return backdrop.lightCorner && scene.sky != Season.Fx.RAIN;
         return scene.pal.darkText && scene.sky != Season.Fx.RAIN;
     }
@@ -133,6 +143,7 @@ public class SceneView extends View {
     }
 
     void setLift(float designPixels) {
+        if (plain) designPixels = 0;   // nothing to lift clear of the rows
         if (designPixels == scene.lift) return;
         scene.lift = designPixels;
         if (still != null) rebuild();
@@ -184,15 +195,19 @@ public class SceneView extends View {
         Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(bmp);
         c.scale(w / W, h / H);
-        backdrop = Backdrop.load(getResources(), getContext().getPackageName(), land.kind, scene.phase, scene.season, w);
-        if (backdrop != null) {
+        backdrop = plain ? null
+                : Backdrop.load(getResources(), getContext().getPackageName(), land.kind, scene.phase, scene.season, w);
+        if (plain) {
+            SeasonBackground.draw(c, scene.season, scene.phase, scene.sky);
+            if (scene.sky == Season.Fx.FOG) drawFog(c);
+        } else if (backdrop != null) {
             drawPhoto(c);
             backdrop.photo = null;
         } else {
             drawStill(c);
         }
         still = bmp;
-        clouds = backdrop != null || scene.night() || scene.sky == Season.Fx.RAIN ? null : cloudSprites(w / W);
+        clouds = plain || backdrop != null || scene.night() || scene.sky == Season.Fx.RAIN ? null : cloudSprites(w / W);
         blurred = Blur.of(bmp, 8, 5);
         invalidate();
         if (listener != null) listener.onSceneChanged();
@@ -519,6 +534,12 @@ public class SceneView extends View {
         canvas.save();
         canvas.scale(sx, getHeight() / H);
         boolean overcast = s.sky == Season.Fx.RAIN;
+        if (plain) {
+            plainFrame(canvas, seconds);
+            canvas.restore();
+            if (running) postInvalidateDelayed(FRAME_MS);
+            return;
+        }
         if (backdrop != null) {
             photoFrame(canvas, seconds);
             if (s.season == Season.EASTER && s.sky != Season.Fx.RAIN) drawPetals(canvas, seconds);
@@ -543,6 +564,103 @@ public class SceneView extends View {
         else if (s.sky == Season.Fx.SNOW) drawSnow(canvas, seconds);
         canvas.restore();
         if (running) postInvalidateDelayed(FRAME_MS);
+    }
+
+    /**
+     * What moves over the plain background: the season's own touch, then the weather. Rain and snow
+     * take the place of anything else falling; the bats and the sparkles stay.
+     */
+    private void plainFrame(Canvas c, float t) {
+        Scene s = scene;
+        boolean falling = s.sky == Season.Fx.RAIN || s.sky == Season.Fx.SNOW;
+        switch (s.season) {
+            case CHRISTMAS:
+                drawSparkles(c, t);
+                if (!falling) drawLightSnow(c, t, 45);
+                break;
+            case WINTER:
+                if (!falling) drawLightSnow(c, t, 60);
+                break;
+            case SPRING:
+            case EASTER:
+                if (!falling) drawPetals(c, t);
+                break;
+            case SUMMER:
+                if (s.sky != Season.Fx.RAIN) drawFireflies(c, t, s.night() || s.phase == Phase.DUSK);
+                break;
+            case AUTUMN:
+                if (!falling) drawLeaves(c, t);
+                break;
+            case HALLOWEEN:
+                drawBats(c, t);
+                break;
+        }
+        if (s.sky == Season.Fx.RAIN) drawRain(c, t);
+        else if (s.sky == Season.Fx.SNOW) drawSnow(c, t);
+    }
+
+    /** Christmas: small four-pointed glints that come and go among the lights. */
+    private void drawSparkles(Canvas c, float s) {
+        for (int i = 0; i < 26; i++) {
+            float x = 560 + (i * 397) % 1360, y = 30 + (i * 211) % 620;
+            float on = (float) Math.max(0, Math.sin(s * (0.5f + (i % 5) * 0.11f) + i * 1.9f));
+            if (on < 0.05f) continue;
+            float r = 5 + (i % 3) * 3;
+            fx.setColor(Scene.alpha(i % 3 == 0 ? 0xFFFFE6A8 : 0xFFFFF6E6, 0.6f * on));
+            fx.setStrokeWidth(1.6f);
+            c.drawLine(x - r * on, y, x + r * on, y, fx);
+            c.drawLine(x, y - r * on, x, y + r * on, fx);
+            fx.setColor(Scene.alpha(0xFFFFF0D0, 0.18f * on));
+            c.drawCircle(x, y, r * 0.9f, fx);
+        }
+    }
+
+    /** A few slow flakes, for the season rather than the weather. */
+    private void drawLightSnow(Canvas c, float s, int n) {
+        for (int i = 0; i < n; i++) {
+            float depth = (i % 3) / 2f;
+            float r = 1.4f + depth * 2.4f;
+            float speed = 18 + depth * 26;
+            float y = (i * 131 + s * speed) % (H + 20) - 10;
+            float x = ((i * 277) % W) + (16 + depth * 18) * (float) Math.sin(s * (0.3f + depth * 0.3f) + i);
+            fx.setColor(Color.argb(Math.round(80 + depth * 110), 255, 255, 255));
+            c.drawCircle(x, y, r, fx);
+        }
+    }
+
+    /** Autumn: leaves in amber, rust and ochre drifting down and turning. */
+    private void drawLeaves(Canvas c, float s) {
+        int[] colors = {0xFFD9893A, 0xFFB8502A, 0xFFE0B04A, 0xFF9C3E22};
+        for (int i = 0; i < 22; i++) {
+            float depth = (i % 3) / 2f;
+            float size = 12 + depth * 12;
+            float period = 26 - depth * 9;
+            float u = ((s + i * 4.3f) % period) / period;
+            float y = -30 + (H + 60) * u;
+            float x = ((i * 251 + s * (10 + depth * 8)) % (W + 200)) - 100 + 60 * (float) Math.sin(s * 0.5f + i);
+            float turn = 40 * (float) Math.sin(s * (0.8f + (i % 4) * 0.2f) + i) + i * 37;
+            c.save();
+            c.translate(x, y);
+            c.rotate(turn);
+            fx.setColor(Scene.alpha(colors[i % colors.length], 0.5f + 0.35f * depth));
+            c.drawPath(SeasonBackground.leaf(size), fx);
+            c.restore();
+        }
+    }
+
+    /** Summer: fireflies at dusk and night, specks of light floating by day. */
+    private void drawFireflies(Canvas c, float s, boolean dark) {
+        for (int i = 0; i < 28; i++) {
+            float x = (i * 337 + 40 * (float) Math.sin(s * 0.23f + i * 1.3f) + s * (4 + i % 4)) % W;
+            float y = 120 + (i * 173) % 780 + 30 * (float) Math.sin(s * 0.31f + i);
+            float on = dark ? (float) Math.max(0, Math.sin(s * (0.9f + (i % 5) * 0.2f) + i * 2.1f)) : 0.5f;
+            if (on < 0.05f) continue;
+            int color = dark ? 0xFFE8F08A : 0xFFFFF2D8;
+            fx.setColor(Scene.alpha(color, (dark ? 0.22f : 0.10f) * on));
+            c.drawCircle(x, y, dark ? 9 : 5, fx);
+            fx.setColor(Scene.alpha(color, (dark ? 0.85f : 0.35f) * on));
+            c.drawCircle(x, y, dark ? 2.4f : 1.8f, fx);
+        }
     }
 
     private void drawStars(Canvas c, float s, float strength) {

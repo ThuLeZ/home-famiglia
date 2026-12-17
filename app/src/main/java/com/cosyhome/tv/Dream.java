@@ -70,6 +70,8 @@ public class Dream extends DreamService {
         root.setBackgroundColor(0xFF000000);
 
         scene = new SceneView(this, null);
+        // As on the Home: the season's own background and its effects, no landscape.
+        scene.setPlain(true);
         root.addView(scene, new FrameLayout.LayoutParams(-1, -1));
         frames = new ImageView[]{photoView(), photoView()};
         for (ImageView f : frames) root.addView(f, new FrameLayout.LayoutParams(-1, -1));
@@ -113,8 +115,6 @@ public class Dream extends DreamService {
     public void onDreamingStarted() {
         super.onDreamingStarted();
         running = true;
-        Place place = Place.current(this);
-        scene.setLand(Terrain.current(this, place != null ? place.lat : 0, place != null ? place.lon : 0, place != null));
         minute.run();
         scene.setRunning(true);
         border.setRunning(true);

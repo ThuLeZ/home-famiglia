@@ -1,14 +1,13 @@
 # Home Famiglia
 
-Una Home per Android TV, pensata per le Philips su piattaforma `org.droidtv`: il paesaggio di dove si
-trova la TV (colline, montagna, mare, pianura o lago) che cambia con il periodo dell'anno, l'ora e il meteo,
-l'orologio, e sotto le righe che servono davvero.
+Una Home per Android TV, pensata per le Philips su piattaforma `org.droidtv`: uno sfondo sobrio a tema
+con il periodo dell'anno, che cambia con l'ora e il meteo, l'orologio, e sotto le righe che servono davvero.
 
-- **Stagioni in automatico:** Natale dal 1° dicembre al 6 gennaio, Pasqua dal lunedì santo a Pasquetta (petali
-  che cadono e prati fioriti), Halloween dal 15 al 31 ottobre, e nel
-  resto dell'anno un paesaggio che cambia colore con la stagione. Giorno e notte seguono il sole.
-- **Paesaggio di casa:** la TV guarda com'è il territorio intorno alla posizione impostata e sceglie da sola
-  tra colline, montagna, mare, pianura e lago; si può anche scegliere a mano in Personalizza.
+- **Stagioni in automatico:** Natale dal 1° dicembre al 6 gennaio, Pasqua dal lunedì santo a Pasquetta, Halloween dal 15 al 31 ottobre, e nel
+  resto dell'anno i colori della stagione. Ogni periodo ha i suoi motivi leggeri e il suo effetto: luci e
+  qualche fiocco a Natale, neve d'inverno, petali in primavera e a Pasqua, lucciole d'estate, foglie
+  d'autunno, pipistrelli ad Halloween. Giorno e notte seguono il sole; le cornici delle feste restano.
+  Lo stesso sfondo c'è nel salvaschermo, con l'orologio.
 - **Meteo:** pioggia animata se piove, nebbia se c'è nebbia (e d'inverno in pianura). Neve solo a 0 °C o meno. Dati da Open-Meteo, ogni 30 minuti.
   In **Personalizza → Meteo** si scelgono °C o °F e la soglia della neve (da +3 a −3 °C); valgono per tutte le TV.
 - **Ultimi contenuti:** quello che stavi guardando, con locandina e avanzamento; OK riapre il titolo.
@@ -194,16 +193,19 @@ in `cosy.properties`): va bene dentro casa, non esporre l'FTP del FRITZ!Box su I
 
 ## La riga «Casa»
 
-Sotto gli ultimi contenuti, una riga con:
+Sotto gli ultimi contenuti, tre riquadri affiancati:
 
 - **un messaggio per tutta la famiglia**: il testo di `messaggio.txt` nella cartella condivisa del NAS. Compare
-  su tutte le TV entro un paio di minuti; per toglierlo, svuota o cancella il file;
-- **i prossimi impegni e compleanni** dei prossimi 14 giorni, dal calendario il cui indirizzo iCal è scritto in
+  su tutte le TV entro un paio di minuti; per toglierlo, svuota o cancella il file. Se l'ultima riga comincia
+  con un trattino (`— Mamma`), compare sotto il messaggio come firma;
+- **i prossimi impegni e compleanni** dei prossimi 14 giorni (i primi due nel riquadro), dal calendario il cui indirizzo iCal è scritto in
   `calendario.txt` (uno o più indirizzi, uno per riga). Con Google Calendar: Impostazioni del calendario →
   «Indirizzo segreto in formato iCal». Si aggiornano ogni ora;
-- **le previsioni** di oggi e dei prossimi giorni, con massima e minima.
+- **le previsioni** di oggi e dei due giorni dopo, con la massima.
 
-OK su una tessera mostra il testo per intero. La riga si sposta o si nasconde come le altre, da Personalizza.
+Accanto alla data, in alto, ci sono l'ora dell'alba e del tramonto nel posto impostato.
+
+OK su un riquadro mostra il testo per intero, con le minime e tutti gli impegni. La riga si sposta o si nasconde come le altre, da Personalizza.
 I file sul NAS si scrivono dal Mac (Finder → Vai → Connessione al server → `smb://fritz.box`) o con l'app del
 FRITZ!Box sul telefono.
 

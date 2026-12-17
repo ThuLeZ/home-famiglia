@@ -59,7 +59,8 @@ public class HomeActivity extends Activity implements SceneView.Listener {
     private SeasonFrame frame;
     private SceneView scene;
     private View homeLayer, appsLayer;
-    private TextView clock, date, weather, headerTime, focusedName;
+    private TextView clock, date, weather, headerTime, focusedName, sunrise, sunset;
+    private View sunCard;
     private LinearLayout dock, inputs;
     private GridLayout grid;
     private GlassPanel appsPanel, inputsPanel;
@@ -111,14 +112,16 @@ public class HomeActivity extends Activity implements SceneView.Listener {
     private TvView previewView;
     private TextView previewLabel;
     private final List<View> actionChips = new ArrayList<>();
-    private static final int LARGE_TILE_DP = 74, SMALL_TILE_DP = 42;
+    /** Each row's tile height, as in the design: posters, app tiles, channel pills, HDMI chips, Casa cards. */
+    private static final int RECENT_TILE_DP = 98, APP_TILE_DP = 52, CHANNEL_TILE_DP = 34, DEVICE_TILE_DP = 36,
+            CASA_TILE_DP = 96;
     /** A row's label and the gaps around its tiles. */
     private static final int ROW_EXTRA_DP = 34;
     /**
      * At most this much of the 540 dp screen holds rows, about two of them: the others scroll into
      * view, so the clock and the landscape keep the top half.
      */
-    private static final int MAX_ROWS_WINDOW_DP = 262;
+    private static final int MAX_ROWS_WINDOW_DP = 276;
     private static final int[] DEVICE_ICONS = {R.drawable.ic_dev_console, R.drawable.ic_dev_decoder,
             R.drawable.ic_dev_soundbar, R.drawable.ic_dev_disc, R.drawable.ic_dev_pc, R.drawable.ic_dev_stick,
             R.drawable.ic_dev_hdmi};
@@ -141,7 +144,6 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         @Override
         public void run() {
             Weather.fetch(HomeActivity.this, lat, lon, fahrenheit, text -> showWeather(text));
-            findLandIfDue();   // a failed first try goes again with the weather
             handler.postDelayed(this, Weather.REFRESH_MS);
         }
     };
@@ -209,6 +211,15 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         ((android.view.ViewGroup) findViewById(R.id.root)).addView(frame, 2,
                 new android.widget.FrameLayout.LayoutParams(-1, -1));
         previewBox = findViewById(R.id.previewBox);
+        // Rounded like the tiles, with a faint edge.
+        final float previewRadius = dp(14);
+        previewBox.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, android.graphics.Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), previewRadius);
+            }
+        });
+        previewBox.setClipToOutline(true);
         previewLabel = findViewById(R.id.previewLabel);
         findViewById(R.id.customize).setOnClickListener(v -> openCustomize());
         findViewById(R.id.customize).setOnKeyListener((v, keyCode, e) ->
@@ -218,9 +229,13 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         clock = findViewById(R.id.clock);
         date = findViewById(R.id.date);
         weather = findViewById(R.id.weather);
-        ((OutlinedTextView) clock).setOutline(0xFFFFFFFF, 0.035f);
-        ((OutlinedTextView) date).setOutline(0xFFFFFFFF, 0.08f);
-        ((OutlinedTextView) weather).setOutline(0xFFFFFFFF, 0.08f);
+        ((OutlinedTextView) clock).setOutline(0xFFFFFFFF, 0.04f);
+        sunCard = findViewById(R.id.sunCard);
+        sunrise = findViewById(R.id.sunrise);
+        sunset = findViewById(R.id.sunset);
+        // Date and weather sit on a small dark glass card under the clock: plain light letters.
+        ((OutlinedTextView) date).setOutline(0, 0);
+        ((OutlinedTextView) weather).setOutline(0, 0);
         headerTime = findViewById(R.id.headerTime);
         focusedName = findViewById(R.id.focusedName);
         dock = findViewById(R.id.dock);
@@ -231,6 +246,9 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         appsPanel = findViewById(R.id.appsPanel);
         inputsPanel = findViewById(R.id.inputsPanel);
         scene.setListener(this);
+        // The Home has no landscape: the season's own background, its effects and the weather.
+        // The screensaver keeps the landscape.
+        scene.setPlain(true);
 
         findViewById(R.id.back).setOnClickListener(v -> closeApps());
         View ambilight = findViewById(R.id.ambilight);
@@ -247,10 +265,9 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         findViewById(R.id.ambilight).setOnKeyListener(topRow);
         findViewById(R.id.settings).setOnKeyListener(topRow);
 
-        weather.setText(weatherLine(Weather.cached(this, fahrenheit)));
+        showWeatherLine(weatherLine(Weather.cached(this, fahrenheit)));
         readPhaseOverride(getIntent());
         applyLand();
-        findLandIfDue();
 
         Thread channelLoad = new Thread(() -> {
             List<Channels.Channel> found = Channels.first(getApplicationContext(), channelCount);
@@ -402,8 +419,8 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         inputsPanel.invalidate();
         // Black letters edged in white: they read on any sky, drawn or photographed, day or night.
         clock.setTextColor(0xFF000000);
-        date.setTextColor(0xFF000000);
-        weather.setTextColor(0xFF000000);
+        date.setTextColor(0xFFFFFFFF);
+        weather.setTextColor(0xFFECE0D7);
     }
 
     private void tick() {
@@ -413,6 +430,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         clock.setText(hm);
         headerTime.setText(hm);
         date.setText(new SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale).format(now));
+        showSun(now.getTime());
         // Bedtime begins or ends: the rows come or go.
         if (Kids.sleeping(this, now.getTime()) != sleepingShown && resumed) {
             buildRows();
@@ -424,6 +442,23 @@ public class HomeActivity extends Activity implements SceneView.Listener {
                 forcedFx != null ? forcedFx : Weather.fx(this, snowAtOrBelow));
     }
 
+    /** Sunrise and sunset at the place, today, on their own small card next to the date. */
+    private void showSun(long now) {
+        if (!located) {
+            sunCard.setVisibility(View.GONE);
+            return;
+        }
+        // The local day's noon, so the UTC day the sums use is today here.
+        Calendar noon = Calendar.getInstance();
+        noon.setTimeInMillis(now);
+        noon.set(Calendar.HOUR_OF_DAY, 12);
+        long[] riseSet = Sun.riseSet(noon.getTimeInMillis(), lat, lon);
+        java.text.DateFormat hm = DateFormat.getTimeFormat(this);
+        sunrise.setText(getString(R.string.sunrise, hm.format(new Date(riseSet[0]))));
+        sunset.setText(getString(R.string.sunset, hm.format(new Date(riseSet[1]))));
+        sunCard.setVisibility(View.VISIBLE);
+    }
+
     private SceneView.Phase phaseAt(long now) {
         return Sun.phase(now, located ? new Place(place, lat, lon) : null);
     }
@@ -433,13 +468,8 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         scene.setLand(forcedLand != null ? forcedLand : Terrain.current(this, lat, lon, located));
     }
 
-    /** Asks once what land is around the TV, when there is a place and it isn't known yet. */
-    private void findLandIfDue() {
-        if (located && Terrain.due(this, lat, lon)) Terrain.find(this, lat, lon, kind -> applyLand());
-    }
-
     private void showWeather(String text) {
-        weather.setText(weatherLine(text));
+        showWeatherLine(weatherLine(text));
         tick();
         // The forecast in the Casa row came with it.
         if (resumed && !appsOpen && rows.contains(ROW_HOME)) {
@@ -449,47 +479,78 @@ public class HomeActivity extends Activity implements SceneView.Listener {
     }
 
     /**
-     * The Casa row: the family message, then the next events, then the forecast, six columns in all.
-     * Pressing a tile shows its whole text.
+     * The Casa row, as in the design: three cards side by side, the family message, the next events
+     * and the forecast for three days. A card with nothing to show is left out. Pressing a card shows
+     * its whole text.
      */
     private List<View> casaTiles() {
         List<View> out = new ArrayList<>();
-        float used = 0;
         String message = Casa.message(this);
         if (!message.isEmpty()) {
-            out.add(infoTile(message.replace('\n', ' '), R.drawable.ic_message, 2f, message));
-            used += 2;
+            out.add(casaCard(CasaCard.message(this, getString(R.string.casa_message), message, DOCK_REST_ALPHA,
+                    () -> showCasa(R.string.casa_message, message))));
         }
         Calendar today = Calendar.getInstance();
+        List<String> events = new ArrayList<>();
+        StringBuilder allEvents = new StringBuilder();
         for (Agenda.Event e : Casa.events(this)) {
-            if (used + 1.5f > 5) break;   // leave room for at least one day of forecast
             String when = dayName(e.start, today) + (e.allDay ? "" : " " + DateFormat.getTimeFormat(this).format(new Date(e.start)));
-            out.add(infoTile(when + "  " + e.title, R.drawable.ic_calendar, 1.5f, when + "\n" + e.title));
-            used += 1.5f;
+            if (events.size() < 2) events.add(when + "  " + e.title);
+            if (allEvents.length() > 0) allEvents.append("\n\n");
+            allEvents.append(when).append('\n').append(e.title);
+        }
+        if (!events.isEmpty()) {
+            String full = allEvents.toString();
+            out.add(casaCard(CasaCard.events(this, getString(R.string.casa_events), events, DOCK_REST_ALPHA,
+                    () -> showCasa(R.string.casa_events, full))));
         }
         SimpleDateFormat iso = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT);
+        SimpleDateFormat shortDay = new SimpleDateFormat("EEE", Locale.getDefault());
+        List<CasaCard.Day> days = new ArrayList<>();
+        StringBuilder allDays = new StringBuilder();
+        int firstIcon = R.drawable.ic_w_partly;
         for (Weather.Day d : Weather.days(this)) {
-            if (used + 1 > GRID_COLUMNS) break;
-            String name;
+            if (days.size() == 3) break;
+            Date at;
             try {
-                name = dayName(iso.parse(d.date).getTime(), today);
+                at = iso.parse(d.date);
             } catch (java.text.ParseException ex) {
                 continue;
             }
-            String temps = d.max + "° " + d.min + "°";
-            out.add(infoTile(name + "  " + temps, Weather.icon(d.code), 1f,
-                    name + "\n" + Weather.describe(d.code) + ", " + getString(R.string.casa_temps, d.max, d.min)));
-            used++;
+            int icon = Weather.icon(d.code);
+            if (days.isEmpty()) firstIcon = icon;
+            String name = shortDay.format(at).replace(".", "");
+            name = name.isEmpty() ? name : Character.toUpperCase(name.charAt(0)) + name.substring(1);
+            days.add(new CasaCard.Day(name, icon, CasaCard.tintFor(icon), d.max + "°"));
+            if (allDays.length() > 0) allDays.append("\n");
+            allDays.append(dayName(at.getTime(), today)).append(": ").append(Weather.describe(d.code)).append(", ")
+                    .append(getString(R.string.casa_temps, d.max, d.min));
+        }
+        if (!days.isEmpty()) {
+            String heading = located && !place.isEmpty()
+                    ? getString(R.string.casa_weather_at, place, days.size())
+                    : getString(R.string.casa_weather, days.size());
+            String full = allDays.toString();
+            out.add(casaCard(CasaCard.forecast(this, heading, firstIcon, days, DOCK_REST_ALPHA,
+                    () -> showCasa(R.string.row_home, full))));
         }
         return out;
     }
 
-    private View infoTile(String text, int icon, float weight, String full) {
-        TextTile t = new TextTile(this, text, icon, DOCK_REST_ALPHA,
-                () -> dialog(R.string.row_home).setMessage(full).setPositiveButton(android.R.string.ok, null).show());
-        t.weight = weight;
-        t.setOnTileFocused(tile -> stopPreview());
-        return t;
+    private View casaCard(CasaCard c) {
+        c.setOnFocusChangeListener(chainFocus(c.getOnFocusChangeListener(), this::stopPreview));
+        return c;
+    }
+
+    private static View.OnFocusChangeListener chainFocus(View.OnFocusChangeListener inner, Runnable onFocus) {
+        return (v, focused) -> {
+            if (inner != null) inner.onFocusChange(v, focused);
+            if (focused) onFocus.run();
+        };
+    }
+
+    private void showCasa(int title, String text) {
+        dialog(title).setMessage(text).setPositiveButton(android.R.string.ok, null).show();
     }
 
     /** "Oggi", "Domani", else the short weekday and date: "sab 12". */
@@ -509,6 +570,21 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         d.set(Calendar.SECOND, 0);
         d.set(Calendar.MILLISECOND, 0);
         return d.getTimeInMillis();
+    }
+
+    /** The weather line, with the icon of the sky outside when there is a reading. */
+    private void showWeatherLine(String line) {
+        weather.setText(line);
+        weather.setVisibility(line.isEmpty() ? View.GONE : View.VISIBLE);
+        int code = Weather.code(this);
+        android.graphics.drawable.Drawable icon = code < 0 || !located ? null : getDrawable(Weather.icon(code));
+        if (icon != null) {
+            int size = dp(18);
+            icon.setBounds(0, 0, size, size);
+            icon.setTint(0xFFECE0D7);
+        }
+        weather.setCompoundDrawablesRelative(icon, null, null, null);
+        weather.setCompoundDrawablePadding(dp(7));
     }
 
     private String weatherLine(String reading) {
@@ -589,7 +665,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
             if (ROW_FAVORITES.equals(id)) {
                 label = R.string.row_favorites;
                 for (String pkg : dockApps) {
-                    for (Apps.App a : allApps) if (a.pkg.equals(pkg)) tiles.add(homeAppTile(a));
+                    for (Apps.App a : allApps) if (a.pkg.equals(pkg)) tiles.add(homeAppTile(a, true));
                 }
             } else if (ROW_CHANNELS.equals(id)) {
                 label = R.string.row_channels;
@@ -604,17 +680,18 @@ public class HomeActivity extends Activity implements SceneView.Listener {
                 label = R.string.row_recent;
                 for (WatchNext.Item item : recent) if (Kids.allows(this, item.pkg)) tiles.add(recentTile(item));
                 for (String pkg : recentApps) {
-                    for (Apps.App a : allApps) if (a.pkg.equals(pkg)) tiles.add(homeAppTile(a));
+                    for (Apps.App a : allApps) if (a.pkg.equals(pkg)) tiles.add(homeAppTile(a, false));
                 }
             } else {
                 continue;
             }
             if (tiles.isEmpty()) continue;
-            // Channels and HDMI are smaller; HDMI keeps the width of one column instead of stretching.
-            boolean small = ROW_CHANNELS.equals(id) || ROW_DEVICES.equals(id) || ROW_HOME.equals(id);
-            addHomeRow(label, tiles, small ? SMALL_TILE_DP : LARGE_TILE_DP,
-                    ROW_DEVICES.equals(id) || ROW_HOME.equals(id) ? GRID_COLUMNS : tiles.size());
-            int rowDp = (small ? SMALL_TILE_DP : LARGE_TILE_DP) + ROW_EXTRA_DP;
+            // Channels and HDMI are pills as wide as their names; Casa is three equal cards; the
+            // posters and the apps share out the width of the screen.
+            int tileDp = rowTileDp(id);
+            addHomeRow(label, tiles, tileDp, ROW_HOME.equals(id) ? 3 : tiles.size(),
+                    ROW_CHANNELS.equals(id) || ROW_DEVICES.equals(id));
+            int rowDp = tileDp + ROW_EXTRA_DP;
             contentDp += rowDp;
             if (shown++ < 2) firstTwoDp += rowDp;
         }
@@ -627,11 +704,17 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         ViewGroup.LayoutParams slp = dockScroll.getLayoutParams();
         slp.height = dp(windowDp);
         dockScroll.setLayoutParams(slp);
-        clock.setTextSize(n <= 1 ? 132f : 100f);
-        date.setTextSize(n <= 1 ? 22f : 19f);
-        weather.setTextSize(n <= 1 ? 16f : 15f);
+        clock.setTextSize(n <= 1 ? 80f : 64f);
         // Just enough to keep the farmhouse on its ridge above the rows; the rest of the hills go under them.
         scene.setLift(Math.max(0f, 2f * windowDp - 360f));
+    }
+
+    private static int rowTileDp(String id) {
+        if (ROW_RECENT.equals(id)) return RECENT_TILE_DP;
+        if (ROW_CHANNELS.equals(id)) return CHANNEL_TILE_DP;
+        if (ROW_DEVICES.equals(id)) return DEVICE_TILE_DP;
+        if (ROW_HOME.equals(id)) return CASA_TILE_DP;
+        return APP_TILE_DP;
     }
 
     /** Whether the Home shows bedtime now; the minute tick rebuilds the rows when it changes. */
@@ -651,8 +734,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         ViewGroup.LayoutParams slp = dockScroll.getLayoutParams();
         slp.height = dp(110);
         dockScroll.setLayoutParams(slp);
-        clock.setTextSize(132f);
-        date.setTextSize(22f);
+        clock.setTextSize(80f);
         scene.setLift(0f);
         dock.requestFocus();
     }
@@ -663,11 +745,29 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setClipChildren(false);
         actionChips.clear();
-        int[] labels = {R.string.all_apps_hint, R.string.customize};
-        Runnable[] actions = {this::openApps, this::openCustomize};
+        // As in the design: all apps, Personalizza, Ambilight where the TV has it, the TV's settings.
+        View ambilightButton = findViewById(R.id.ambilight);
+        boolean ambilight = ambilightButton.getVisibility() == View.VISIBLE;
+        int[] labels = ambilight
+                ? new int[]{R.string.chip_all_apps, R.string.customize, R.string.ambilight, R.string.settings}
+                : new int[]{R.string.chip_all_apps, R.string.customize, R.string.settings};
+        int[] icons = ambilight
+                ? new int[]{R.drawable.ic_apps, R.drawable.ic_tune, R.drawable.ic_ambilight, R.drawable.ic_settings}
+                : new int[]{R.drawable.ic_apps, R.drawable.ic_tune, R.drawable.ic_settings};
+        // Each icon in its own colour at rest, as in the design; dark on the white chip when focused.
+        int[] tints = ambilight
+                ? new int[]{CasaCard.AMBER, CasaCard.SAND, CasaCard.AMBER, Tile.CARD_SUBTEXT}
+                : new int[]{CasaCard.AMBER, CasaCard.SAND, Tile.CARD_SUBTEXT};
+        View settingsButton = findViewById(R.id.settings);
+        Runnable[] actions = ambilight
+                ? new Runnable[]{this::openApps, this::openCustomize, ambilightButton::performClick, settingsButton::performClick}
+                : new Runnable[]{this::openApps, this::openCustomize, settingsButton::performClick};
         for (int i = 0; i < labels.length; i++) {
             TextView chip = new TextView(this, null, 0, R.style.Chip);
             chip.setText(labels[i]);
+            chip.setCompoundDrawablesRelativeWithIntrinsicBounds(icons[i], 0, 0, 0);
+            chip.setCompoundDrawableTintList(new android.content.res.ColorStateList(
+                    new int[][]{{android.R.attr.state_focused}, {}}, new int[]{0xFF12222C, tints[i]}));
             final Runnable action = actions[i];
             final int index = i;
             chip.setOnClickListener(v -> action.run());
@@ -695,11 +795,35 @@ public class HomeActivity extends Activity implements SceneView.Listener {
             bar.addView(chip, lp);
             actionChips.add(chip);
         }
-        dock.addView(bar);
+        // At the far end, the Home's own name on a quieter pill: not a button.
+        bar.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+        TextView brand = new TextView(this);
+        brand.setText(R.string.app_name);
+        brand.setBackgroundResource(R.drawable.brand_bg);
+        brand.setTextColor(Tile.CARD_TEXT);
+        brand.setTextSize(12f);
+        brand.setTypeface(getResources().getFont(R.font.outfit));
+        brand.setFontVariationSettings("'wght' 500");
+        brand.setGravity(android.view.Gravity.CENTER);
+        brand.setPadding(dp(14), 0, dp(16), 0);
+        brand.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_home, 0, 0, 0);
+        brand.setCompoundDrawablePadding(dp(7));
+        brand.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(CasaCard.AMBER));
+        brand.setFocusable(false);
+        bar.addView(brand, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(34)));
+        dock.addView(bar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
     }
 
     private View recentTile(WatchNext.Item item) {
-        PosterTile t = new PosterTile(this, item, DOCK_REST_ALPHA, () -> openRecent(item));
+        String appName = null;
+        for (Apps.App a : allApps) {
+            if (a.pkg.equals(item.pkg)) {
+                appName = a.label;
+                break;
+            }
+        }
+        PosterTile t = new PosterTile(this, item, appName, DOCK_REST_ALPHA, () -> openRecent(item));
         View.OnFocusChangeListener inner = t.getOnFocusChangeListener();
         t.setOnFocusChangeListener((v, focused) -> {
             inner.onFocusChange(v, focused);
@@ -775,30 +899,31 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         h.setText(text);
         h.setTextColor(0xF2FFFFFF);
         h.setShadowLayer(6f, 0f, 1f, 0x80000000);
-        h.setTextSize(13f);
-        h.setLetterSpacing(0.02f);
+        h.setTextSize(12f);
+        h.setLetterSpacing(0.01f);
         h.setTypeface(getResources().getFont(R.font.outfit));
-        h.setFontVariationSettings("'wght' 500");
+        h.setFontVariationSettings("'wght' 600");
         return h;
     }
 
-    private void addHomeRow(int label, List<View> tiles, int tileDp, int columns) {
+    /** {@code wrap}: tiles as wide as their content, side by side from the left, rather than sharing out the row. */
+    private void addHomeRow(int label, List<View> tiles, int tileDp, int columns, boolean wrap) {
         TextView h = sectionLabel(label);
         rowLabels.add(h);
         dock.addView(h, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setWeightSum(columns);
+        if (!wrap) row.setWeightSum(columns);
         row.setClipChildren(false);
         final int r = rowTiles.size();
         for (int i = 0; i < tiles.size(); i++) {
             final int c = i;
             View t = tiles.get(i);
-            // Every row fills the width of the screen, however many tiles it has.
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(tileDp),
-                    t instanceof TextTile ? ((TextTile) t).weight : 1f);
-            if (i > 0) lp.setMarginStart(dp(14));
+            LinearLayout.LayoutParams lp = wrap
+                    ? new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(tileDp))
+                    : new LinearLayout.LayoutParams(0, dp(tileDp), 1f);
+            if (i > 0) lp.setMarginStart(dp(wrap ? 12 : 14));
             final boolean last = i == tiles.size() - 1;
             View.OnFocusChangeListener inner = t.getOnFocusChangeListener();
             t.setOnFocusChangeListener((v, focused) -> {
@@ -860,8 +985,8 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         focusTile(lastRow, lastCol);
     }
 
-    private View homeAppTile(Apps.App a) {
-        Tile t = new Tile(this, a, DOCK_REST_ALPHA);
+    private View homeAppTile(Apps.App a, boolean compact) {
+        Tile t = new Tile(this, a, DOCK_REST_ALPHA, compact);
         t.setOnTileFocused(tile -> stopPreview());
         return t;
     }
@@ -919,7 +1044,10 @@ public class HomeActivity extends Activity implements SceneView.Listener {
             previewBox.addView(previewView, 0, new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         }
-        previewLabel.setText(ch.name);
+        // "● Rai 1", the dot in the accent colour, like a live broadcast.
+        android.text.SpannableString live = new android.text.SpannableString("●  " + ch.name);
+        live.setSpan(new android.text.style.ForegroundColorSpan(0xFFFFB4AB), 0, 1, 0);
+        previewLabel.setText(live);
         previewBox.setVisibility(View.VISIBLE);
         previewView.setStreamVolume(0f);
         Log.i(TAG, "preview: tune " + input + " " + uri);
@@ -987,8 +1115,6 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         actions.add(this::choosePlace);
         labels.add(getString(R.string.customize_weather, fahrenheit ? "°F" : "°C", degrees(snowAtOrBelow)));
         actions.add(this::chooseWeather);
-        labels.add(getString(R.string.customize_land));
-        actions.add(this::chooseLand);
         labels.add(getString(R.string.customize_dream));
         actions.add(this::chooseDream);
         labels.add(getString(R.string.customize_nas));
@@ -1143,7 +1269,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         restoreFocus();
     }
 
-    /** The screensaver: the landscape, or the photos in the NAS folder. Saves on the press. */
+    /** The screensaver: the seasonal background, or the photos in the NAS folder. Saves on the press. */
     private void chooseDream() {
         String[] labels = {getString(R.string.dream_landscape),
                 getString(R.string.dream_photos, Dream.photoDir(Sync.config(this)))};
@@ -1200,7 +1326,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         fahrenheit = Weather.fahrenheit(this);
         snowAtOrBelow = Weather.snowThreshold(this);
         if (was != fahrenheit && located) {
-            weather.setText(weatherLine(Weather.cached(this, fahrenheit)));
+            showWeatherLine(weatherLine(Weather.cached(this, fahrenheit)));
             handler.removeCallbacks(weatherTick);
             handler.post(weatherTick);
         }
@@ -1223,13 +1349,12 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         double oldLat = lat, oldLon = lon;
         loadPlace();
         if (located && (!wasAt || oldLat != lat || oldLon != lon)) {
-            weather.setText(weatherLine(""));
+            showWeatherLine(weatherLine(""));
             handler.removeCallbacks(weatherTick);
             handler.post(weatherTick);
         }
         weatherChanged();
         applyLand();
-        findLandIfDue();
         if (resumed) {
             loadApps();
             restoreFocus();
@@ -1292,12 +1417,11 @@ public class HomeActivity extends Activity implements SceneView.Listener {
             loadPlace();
             // A new place: the old weather and landscape are someone else's.
             Weather.forget(this);
-            weather.setText(weatherLine(""));
+            showWeatherLine(weatherLine(""));
             handler.removeCallbacks(weatherTick);
             if (located) handler.post(weatherTick);
             applyLand();
-            findLandIfDue();
-            tick();
+                tick();
             Toast.makeText(this, getString(R.string.place_saved, place), Toast.LENGTH_SHORT).show();
         }).show();
     }
@@ -1334,8 +1458,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
             SharedSettings.touched(this);
             forcedLand = null;
             applyLand();
-            findLandIfDue();
-            d.dismiss();
+                d.dismiss();
         }).show();
     }
 
@@ -1539,7 +1662,9 @@ public class HomeActivity extends Activity implements SceneView.Listener {
             TvInputInfo info = hdmi.get(i);
             final String id = info.getId();
             String name = inputLabel(info, i);
-            TextTile t = new TextTile(this, name, deviceIcon(portKey(id), name), DOCK_REST_ALPHA, () -> openInput(id));
+            // Icons in blue and amber by turns, as in the design.
+            TextTile t = new TextTile(this, name, deviceIcon(portKey(id), name), i % 2 == 0 ? TextTile.SKY : TextTile.AMBER,
+                    DOCK_REST_ALPHA, () -> openInput(id));
             t.setOnTileFocused(tile -> stopPreview());
             out.add(t);
         }
