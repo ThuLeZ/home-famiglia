@@ -1273,15 +1273,16 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         restoreFocus();
     }
 
-    /** The screensaver: the seasonal background, or the photos in the NAS folder. Saves on the press. */
+    /** The screensaver: 4K photos from Wikimedia, the seasonal background, or the photos in the NAS folder. Saves on the press. */
     private void chooseDream() {
-        String[] labels = {getString(R.string.dream_landscape),
+        String[] labels = {getString(R.string.dream_wiki), getString(R.string.dream_landscape),
                 getString(R.string.dream_photos, Dream.photoDir(Sync.config(this)))};
-        int checked = Dream.PHOTOS.equals(Dream.mode(this)) ? 1 : 0;
+        String[] modes = {Dream.WIKI, Dream.LANDSCAPE, Dream.PHOTOS};
+        int checked = java.util.Arrays.asList(modes).indexOf(Dream.mode(this));
         dialog(R.string.customize_dream).setSingleChoiceItems(labels, checked, (d, which) -> {
-            Dream.setMode(this, which == 1 ? Dream.PHOTOS : Dream.LANDSCAPE);
+            Dream.setMode(this, modes[which]);
             SharedSettings.touched(this);
-            if (which == 1 && !Sync.config(this).usable()) {
+            if (which == 2 && !Sync.config(this).usable()) {
                 Toast.makeText(this, R.string.dream_needs_nas, Toast.LENGTH_LONG).show();
             }
             d.dismiss();
