@@ -62,6 +62,32 @@ public class PreviewTest {
         c.pause().stop().destroy();
     }
 
+    /** Each row of the Home focused in turn, as you would go down with the remote, then the chips. */
+    @Test
+    public void rows() throws Exception {
+        java.util.Locale.setDefault(java.util.Locale.ITALY);
+        PreviewData.install(org.robolectric.RuntimeEnvironment.getApplication());
+        Intent i = new Intent().putExtra("season", "christmas").putExtra("phase", "dusk").putExtra("fx", "clear")
+                .putExtra("land", "sea");
+        ActivityController<HomeActivity> c = start(i);
+        java.lang.reflect.Field tiles = HomeActivity.class.getDeclaredField("rowTiles");
+        tiles.setAccessible(true);
+        int n = ((java.util.List<?>) tiles.get(c.get())).size();
+        java.lang.reflect.Method focus = HomeActivity.class.getDeclaredMethod("focusTile", int.class, int.class);
+        focus.setAccessible(true);
+        for (int r = 0; r < n; r++) {
+            focus.invoke(c.get(), r, r == 0 ? 0 : 1);
+            shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
+            save(c.get().getWindow().getDecorView(), "home-row-" + (r + 1));
+        }
+        java.lang.reflect.Field chips = HomeActivity.class.getDeclaredField("actionChips");
+        chips.setAccessible(true);
+        ((View) ((java.util.List<?>) chips.get(c.get())).get(0)).requestFocus();
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
+        save(c.get().getWindow().getDecorView(), "home-row-chips");
+        c.pause().stop().destroy();
+    }
+
     /** Condivisione tra le TV, as set up on a TV that shares with two others. */
     @Test
     public void nas() throws Exception {

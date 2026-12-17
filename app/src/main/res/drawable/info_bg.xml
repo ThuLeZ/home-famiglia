@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The small dark glass card under the clock, for the date and the weather. -->
+<!-- The dark glass cards under the clock, for the date and the weather, and sunrise and sunset:
+     warm dark at three quarters, edged in a faint amber. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <corners android:radius="12dp" />
-    <solid android:color="#B8201B15" />
-    <stroke android:width="1dp" android:color="#33FFFFFF" />
+    <solid android:color="#BF241F19" />
+    <stroke android:width="1dp" android:color="#40FFC581" />
 </shape>

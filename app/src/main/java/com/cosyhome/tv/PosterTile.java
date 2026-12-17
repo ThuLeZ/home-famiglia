@@ -34,7 +34,8 @@ final class PosterTile extends FrameLayout {
     /** Small enough to keep: six posters at tile size. Cleared when the row changes. */
     private static final Map<String, Bitmap> CACHE = new HashMap<>();
 
-    PosterTile(Context ctx, WatchNext.Item item, float restAlpha, Runnable action) {
+    /** {@code appName}: the app the title is in, shown after the episode; null or empty for none. */
+    PosterTile(Context ctx, WatchNext.Item item, String appName, float restAlpha, Runnable action) {
         super(ctx);
         float d = getResources().getDisplayMetrics().density;
         final float lift = 8 * d, radius = 12 * d;
@@ -53,7 +54,7 @@ final class PosterTile extends FrameLayout {
 
         // As in the design: the picture on top, then a thin progress line in the accent colour,
         // then the title and the episode on the card's own dark colour, always readable.
-        int label = Math.round(31 * d), pad = Math.round(9 * d);
+        int label = Math.round(44 * d), pad = Math.round(9 * d);
         setBackgroundColor(Tile.CARD);
         ImageView poster = new ImageView(ctx);
         poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -85,16 +86,18 @@ final class PosterTile extends FrameLayout {
         text.setOrientation(LinearLayout.VERTICAL);
         text.setGravity(Gravity.CENTER_VERTICAL);
         text.setPadding(pad, 0, pad, 0);
-        text.addView(line(item.title, 11f, 600, Tile.CARD_TEXT));
+        text.addView(line(item.title, 12f, 600, 0xFFFFFFFF));
+        // "S2 E4 · RaiPlay": the episode, then the app it is in.
         String sub = item.detail;
+        if (appName != null && !appName.isEmpty()) sub = sub.isEmpty() ? appName : sub + " · " + appName;
         if (item.from != null && !item.from.isEmpty()) {
             String where = ctx.getString(R.string.watched_on, item.from);
             sub = sub.isEmpty() ? where : sub + " · " + where;
         }
         if (!sub.isEmpty()) {
-            TextView detail = line(sub, 9.5f, 400, Tile.CARD_SUBTEXT);
+            TextView detail = line(sub, 11f, 400, Tile.CARD_SUBTEXT);
             LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-1, -2);
-            dlp.topMargin = Math.round(2 * d);
+            dlp.topMargin = Math.round(4 * d);
             text.addView(detail, dlp);
         }
         addView(text, new LayoutParams(LayoutParams.MATCH_PARENT, label - (item.progress > 0 ? bar : 0), Gravity.BOTTOM));

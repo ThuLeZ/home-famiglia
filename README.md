@@ -194,16 +194,19 @@ in `cosy.properties`): va bene dentro casa, non esporre l'FTP del FRITZ!Box su I
 
 ## La riga «Casa»
 
-Sotto gli ultimi contenuti, una riga con:
+Sotto gli ultimi contenuti, tre riquadri affiancati:
 
 - **un messaggio per tutta la famiglia**: il testo di `messaggio.txt` nella cartella condivisa del NAS. Compare
-  su tutte le TV entro un paio di minuti; per toglierlo, svuota o cancella il file;
-- **i prossimi impegni e compleanni** dei prossimi 14 giorni, dal calendario il cui indirizzo iCal è scritto in
+  su tutte le TV entro un paio di minuti; per toglierlo, svuota o cancella il file. Se l'ultima riga comincia
+  con un trattino (`— Mamma`), compare sotto il messaggio come firma;
+- **i prossimi impegni e compleanni** dei prossimi 14 giorni (i primi due nel riquadro), dal calendario il cui indirizzo iCal è scritto in
   `calendario.txt` (uno o più indirizzi, uno per riga). Con Google Calendar: Impostazioni del calendario →
   «Indirizzo segreto in formato iCal». Si aggiornano ogni ora;
-- **le previsioni** di oggi e dei prossimi giorni, con massima e minima.
+- **le previsioni** di oggi e dei due giorni dopo, con la massima.
 
-OK su una tessera mostra il testo per intero. La riga si sposta o si nasconde come le altre, da Personalizza.
+Accanto alla data, in alto, ci sono l'ora dell'alba e del tramonto nel posto impostato.
+
+OK su un riquadro mostra il testo per intero, con le minime e tutti gli impegni. La riga si sposta o si nasconde come le altre, da Personalizza.
 I file sul NAS si scrivono dal Mac (Finder → Vai → Connessione al server → `smb://fritz.box`) o con l'app del
 FRITZ!Box sul telefono.
 
