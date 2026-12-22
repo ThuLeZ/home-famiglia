@@ -13,6 +13,9 @@ con il periodo dell'anno, che cambia con l'ora e il meteo, l'orologio, e sotto l
 - **Ultimi contenuti:** quello che stavi guardando, con locandina e avanzamento; OK riapre il titolo.
   Per le app che non pubblicano i titoli (molte italiane) compare almeno l'app usata di recente.
   Con il NAS del FRITZ!Box la riga è **condivisa tra tutte le TV di casa**.
+- **Jarvis Casa:** se sulla TV c'è anche Jarvis, la riga Casa ha un quarto riquadro con la casa adesso
+  (temperatura media, luci accese, finestre aperte, solare e batteria); OK apre Jarvis e Indietro torna qui.
+  I numeri li dà Jarvis, solo alle app firmate con la stessa chiave: il token di Home Assistant resta in Jarvis.
 - **App preferite**, fino a 6.
 - **Canali live**, con anteprima del canale selezionato.
 - **Ingressi HDMI** con nome e icona a scelta.
