@@ -132,6 +132,17 @@ final class CasaCard extends FrameLayout {
         return c;
     }
 
+    /**
+     * Jarvis's summary of the house: the first line brighter ("19.5° in casa · 2 luci accese"), then
+     * windows, sun and battery. OK opens Jarvis.
+     */
+    static CasaCard jarvis(Context ctx, String heading, String first, String second, float restAlpha, Runnable action) {
+        CasaCard c = new CasaCard(ctx, R.drawable.ic_home, AMBER, heading, restAlpha, action);
+        c.line(first, 14f, 600, 0xFFFFFFFF, 0);
+        if (second != null && !second.isEmpty()) c.line(second, 12f, 400, MUTED, 6);
+        return c;
+    }
+
     /** The coming days side by side: the day, its sky, the highest temperature. */
     static CasaCard forecast(Context ctx, String heading, int icon, List<Day> days, float restAlpha, Runnable action) {
         CasaCard c = new CasaCard(ctx, icon, SAND, heading, restAlpha, action);

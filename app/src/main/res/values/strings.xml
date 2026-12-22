@@ -22,6 +22,21 @@
     <string name="sunset">Tramonto %1$s</string>
     <string name="casa_message">Messaggio di famiglia</string>
     <string name="casa_events">Prossimi impegni</string>
+    <string name="casa_jarvis">Jarvis · la casa ora</string>
+    <string name="casa_jarvis_open">Apri Jarvis Casa</string>
+    <string name="casa_jarvis_offline">Casa non raggiungibile in questo momento</string>
+    <string name="casa_jarvis_inside">%1$s in casa</string>
+    <string name="casa_jarvis_dark">Luci spente</string>
+    <string name="casa_jarvis_solar">Solare %1$s</string>
+    <string name="casa_jarvis_battery">Batteria %1$s</string>
+    <plurals name="casa_jarvis_lights">
+        <item quantity="one">%d luce accesa</item>
+        <item quantity="other">%d luci accese</item>
+    </plurals>
+    <plurals name="casa_jarvis_windows">
+        <item quantity="one">%d finestra aperta</item>
+        <item quantity="other">%d finestre aperte</item>
+    </plurals>
     <string name="casa_weather">Meteo · %1$d giorni</string>
     <string name="casa_weather_at">Meteo %1$s · %2$d giorni</string>
     <string name="casa_today">Oggi</string>

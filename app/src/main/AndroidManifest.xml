@@ -19,6 +19,8 @@
     <queries>
         <!-- The Philips channel list. -->
         <provider android:authorities="org.droidtv.epgdvb" />
+        <!-- Jarvis Casa: its read-only summary of the house for the Casa row, and opening it. -->
+        <package android:name="casa.jarvis.tv" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LEANBACK_LAUNCHER" />

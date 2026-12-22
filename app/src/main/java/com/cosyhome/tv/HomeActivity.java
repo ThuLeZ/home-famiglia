@@ -22,6 +22,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.text.TextUtils;
 import android.text.format.DateFormat;
 import android.view.KeyEvent;
 import android.view.View;
@@ -479,9 +480,9 @@ public class HomeActivity extends Activity implements SceneView.Listener {
     }
 
     /**
-     * The Casa row, as in the design: three cards side by side, the family message, the next events
-     * and the forecast for three days. A card with nothing to show is left out. Pressing a card shows
-     * its whole text.
+     * The Casa row, as in the design: the family message, the next events and the forecast for three
+     * days, and with Jarvis Casa installed a fourth card with the house as Jarvis sees it. A card with
+     * nothing to show is left out. Pressing a card shows its whole text; Jarvis's opens Jarvis.
      */
     private List<View> casaTiles() {
         List<View> out = new ArrayList<>();
@@ -534,7 +535,34 @@ public class HomeActivity extends Activity implements SceneView.Listener {
             out.add(casaCard(CasaCard.forecast(this, heading, firstIcon, days, DOCK_REST_ALPHA,
                     () -> showCasa(R.string.row_home, full))));
         }
+        View jarvis = jarvisCard();
+        if (jarvis != null) out.add(jarvis);
         return out;
+    }
+
+    /** "19.5° in casa · 2 luci accese" over "1 finestra aperta · Solare 0 kW · Batteria 24 %". */
+    private View jarvisCard() {
+        if (!Jarvis.installed(this)) return null;
+        Jarvis.Summary s = Jarvis.cached(this);
+        String first, second;
+        if (s == null || !s.ok()) {
+            first = getString(R.string.casa_jarvis_open);
+            second = s == null ? "" : getString(R.string.casa_jarvis_offline);
+        } else {
+            List<String> top = new ArrayList<>(), bottom = new ArrayList<>();
+            if (!s.temperature.isEmpty()) top.add(getString(R.string.casa_jarvis_inside, s.temperature));
+            top.add(s.lights == 0 ? getString(R.string.casa_jarvis_dark)
+                    : getResources().getQuantityString(R.plurals.casa_jarvis_lights, s.lights, s.lights));
+            if (s.windows > 0) bottom.add(getResources().getQuantityString(R.plurals.casa_jarvis_windows, s.windows, s.windows));
+            if (!s.solar.isEmpty()) bottom.add(getString(R.string.casa_jarvis_solar, s.solar));
+            if (!s.battery.isEmpty()) bottom.add(getString(R.string.casa_jarvis_battery, s.battery));
+            first = TextUtils.join(" · ", top);
+            second = TextUtils.join(" · ", bottom);
+        }
+        return casaCard(CasaCard.jarvis(this, getString(R.string.casa_jarvis), first, second, DOCK_REST_ALPHA, () -> {
+            Intent open = Jarvis.launch(this);
+            if (open != null) startActivity(open);
+        }));
     }
 
     private View casaCard(CasaCard c) {
@@ -686,11 +714,11 @@ public class HomeActivity extends Activity implements SceneView.Listener {
                 continue;
             }
             if (tiles.isEmpty()) continue;
-            // HDMI chips are as wide as their names; Casa is three equal cards; channels, the
+            // HDMI chips are as wide as their names; Casa is three or four equal cards; channels, the
             // posters and the apps share out the width of the screen.
             int tileDp = rowTileDp(id);
             // Channels and favourite apps the same width as the posters, six to the row, however few.
-            int columns = ROW_HOME.equals(id) ? 3
+            int columns = ROW_HOME.equals(id) ? Math.max(3, tiles.size())
                     : ROW_CHANNELS.equals(id) || ROW_FAVORITES.equals(id) ? Math.max(GRID_COLUMNS, tiles.size())
                     : tiles.size();
             addHomeRow(label, tiles, tileDp, columns, ROW_DEVICES.equals(id));
@@ -870,6 +898,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
                 }
             }
             if (Casa.refreshCalendar(app)) handler.post(this::refreshCasa);
+            if (Jarvis.refresh(app)) handler.post(this::refreshCasa);
         }, "home-recent").start();
     }
 

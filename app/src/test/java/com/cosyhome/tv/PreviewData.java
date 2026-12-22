@@ -69,6 +69,19 @@ final class PreviewData {
             cache.put(a[0], make.newInstance(0L, banner(ctx, a[1], a[2], a[3]), null));
         }
 
+        // Jarvis Casa installed, with what its provider last said about the house.
+        ResolveInfo jarvis = new ResolveInfo();
+        jarvis.activityInfo = new ActivityInfo();
+        jarvis.activityInfo.packageName = Jarvis.PKG;
+        jarvis.activityInfo.name = Jarvis.PKG + ".Main";
+        jarvis.activityInfo.applicationInfo = new ApplicationInfo();
+        jarvis.activityInfo.applicationInfo.packageName = Jarvis.PKG;
+        jarvis.nonLocalizedLabel = "Jarvis Casa";
+        shadowOf(ctx.getPackageManager()).addResolveInfoForIntent(new Intent(probe).setPackage(Jarvis.PKG), jarvis);
+        ctx.getSharedPreferences("jarvis", Context.MODE_PRIVATE).edit().putString("state", "ok")
+                .putString("temperature", "18.6°").putInt("lights", 2).putInt("windows", 0)
+                .putString("solar", "0 kW").putString("battery", "23.6 %").commit();
+
         set(HomeActivity.class, "channels", Arrays.asList(
                 new Channels.Channel(1, "1", "Rai 1"), new Channels.Channel(2, "2", "Rai 2"),
                 new Channels.Channel(3, "3", "Rai 3"), new Channels.Channel(4, "4", "Rete 4"),
