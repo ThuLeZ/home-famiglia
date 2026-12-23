@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home Assistant di casa risponde in HTTP sulla rete locale (Casa e telecamere): HTTP permesso.
+     Meteo, aggiornamenti e foto restano su HTTPS per indirizzo. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

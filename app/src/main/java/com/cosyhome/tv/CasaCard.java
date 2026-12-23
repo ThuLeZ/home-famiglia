@@ -139,7 +139,8 @@ final class CasaCard extends FrameLayout {
     static CasaCard jarvis(Context ctx, String heading, String first, String second, float restAlpha, Runnable action) {
         CasaCard c = new CasaCard(ctx, R.drawable.ic_home, AMBER, heading, restAlpha, action);
         c.line(first, 14f, 600, 0xFFFFFFFF, 0);
-        if (second != null && !second.isEmpty()) c.line(second, 12f, 400, MUTED, 6);
+        // Una riga per gruppo di dati (finestre, energia): niente dati tagliati con i puntini.
+        if (second != null) for (String r : second.split("\n")) if (!r.isEmpty()) c.line(r, 12f, 400, MUTED, 6);
         return c;
     }
 

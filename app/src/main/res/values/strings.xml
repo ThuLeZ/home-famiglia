@@ -27,6 +27,7 @@
     <string name="casa_jarvis_offline">Casa non raggiungibile in questo momento</string>
     <string name="casa_jarvis_inside">%1$s in casa</string>
     <string name="casa_jarvis_dark">Luci spente</string>
+    <string name="casa_jarvis_power">Consumo %1$s</string>
     <string name="casa_jarvis_solar">Solare %1$s</string>
     <string name="casa_jarvis_battery">Batteria %1$s</string>
     <plurals name="casa_jarvis_lights">

@@ -58,6 +58,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
     private static final int[][] SHIFT_DP = {{0, 0}, {3, 2}, {5, -1}, {2, -4}, {-2, -3}, {-4, 1}, {-1, 4}};
 
     private SeasonFrame frame;
+    private LinearLayout pagine;
     private SceneView scene;
     private View homeLayer, appsLayer;
     private TextView clock, date, weather, headerTime, focusedName, sunrise, sunset;
@@ -226,6 +227,12 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         findViewById(R.id.customize).setOnKeyListener((v, keyCode, e) ->
                 e.getAction() == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_UP);
         homeLayer = findViewById(R.id.homeLayer);
+        // Il menu delle pagine in cima: Casa, TriCore e le telecamere vivono dentro la Home.
+        pagine = Pagine.barra(this, Pagine.HOME, this::focusRows);
+        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL);
+        plp.topMargin = dp(40);   // sotto la cornice delle feste
+        ((FrameLayout) homeLayer).addView(pagine, plp);
         appsLayer = findViewById(R.id.appsLayer);
         clock = findViewById(R.id.clock);
         date = findViewById(R.id.date);
@@ -540,7 +547,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         return out;
     }
 
-    /** "19.5° in casa · 2 luci accese" over "1 finestra aperta · Solare 0 kW · Batteria 24 %". */
+    /** "19.5° in casa · 2 luci accese" over "1 finestra aperta" and "Consumo 1.6 kW · Solare 0 kW · Batteria 24 %". */
     private View jarvisCard() {
         if (!Jarvis.installed(this)) return null;
         Jarvis.Summary s = Jarvis.cached(this);
@@ -553,11 +560,12 @@ public class HomeActivity extends Activity implements SceneView.Listener {
             if (!s.temperature.isEmpty()) top.add(getString(R.string.casa_jarvis_inside, s.temperature));
             top.add(s.lights == 0 ? getString(R.string.casa_jarvis_dark)
                     : getResources().getQuantityString(R.plurals.casa_jarvis_lights, s.lights, s.lights));
-            if (s.windows > 0) bottom.add(getResources().getQuantityString(R.plurals.casa_jarvis_windows, s.windows, s.windows));
+            String finestre = s.windows > 0 ? getResources().getQuantityString(R.plurals.casa_jarvis_windows, s.windows, s.windows) : "";
+            if (!s.power.isEmpty()) bottom.add(getString(R.string.casa_jarvis_power, s.power));
             if (!s.solar.isEmpty()) bottom.add(getString(R.string.casa_jarvis_solar, s.solar));
             if (!s.battery.isEmpty()) bottom.add(getString(R.string.casa_jarvis_battery, s.battery));
             first = TextUtils.join(" · ", top);
-            second = TextUtils.join(" · ", bottom);
+            second = finestre.isEmpty() ? TextUtils.join(" · ", bottom) : finestre + "\n" + TextUtils.join(" · ", bottom);
         }
         return casaCard(CasaCard.jarvis(this, getString(R.string.casa_jarvis), first, second, DOCK_REST_ALPHA, () -> {
             Intent open = Jarvis.launch(this);
@@ -976,6 +984,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
                         return true;
                     case KeyEvent.KEYCODE_DPAD_UP:
                         if (r > 0) focusTile(r - 1, c);
+                        else Pagine.fuoco(pagine);
                         return true;
                     case KeyEvent.KEYCODE_DPAD_LEFT:
                         return c == 0;
