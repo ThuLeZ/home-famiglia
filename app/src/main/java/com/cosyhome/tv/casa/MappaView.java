@@ -193,6 +193,7 @@ final class MappaView extends View {
 
         // 1. Luce nelle stanze: ambra se c'è una luce accesa, rosso che pulsa con una finestra aperta
         List<Pianta.Riassunto> info = new ArrayList<>();
+        boolean pulsa = false;
         fill.setStyle(Paint.Style.FILL);
         for (Pianta.Stanza s : piano.stanze) {
             stanza(s, minX, minY, scale, ox, oy);
@@ -203,6 +204,7 @@ final class MappaView extends View {
             if (ri.accesa) {
                 fill.setColor(sel ? 0x73E6A85C : 0x52E6A85C);
             } else if (ri.allarme) {
+                pulsa = true;
                 fill.setColor(((int) (70 * pulse) << 24) | (ROSSO & 0xFFFFFF));
             } else {
                 fill.setColor(sel ? 0x26FFFFFF : 0x0AFFFFFF);
@@ -283,15 +285,25 @@ final class MappaView extends View {
             text.clearShadowLayer();
         }
 
-        if (isShown()) postInvalidateDelayed(50);
+        // Si ridisegna da sola solo mentre una finestra aperta pulsa; il resto cambia con i dati o con le frecce.
+        if (pulsa && isShown()) postInvalidateDelayed(80);
     }
 
     /** Outfit al peso dato. Paint salta le impostazioni uguali alle ultime, quindi prima si azzerano. */
     private void peso(int wght) {
-        text.setFontVariationSettings(null);
-        text.setTypeface(condensato);
-        text.setFontVariationSettings("'wght' " + wght);
+        // Ogni peso si prepara una volta sola: rifarlo a ogni disegno costava centinaia di ms sulle Philips.
+        android.graphics.Typeface t = pesi.get(wght);
+        if (t == null) {
+            text.setFontVariationSettings(null);
+            text.setTypeface(condensato);
+            text.setFontVariationSettings("'wght' " + wght);
+            pesi.put(wght, text.getTypeface());
+            return;
+        }
+        text.setTypeface(t);
     }
+
+    private final java.util.Map<Integer, android.graphics.Typeface> pesi = new java.util.HashMap<>();
 
     /** Mette in r il rettangolo della stanza sullo schermo. */
     private void stanza(Pianta.Stanza s, float minX, float minY, float scale, float ox, float oy) {
