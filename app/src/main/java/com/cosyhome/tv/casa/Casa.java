@@ -7,8 +7,10 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -23,17 +25,41 @@ final class Casa {
     static List<Ha.Entity> filtra(String json, Set<String> comandabili, Set<String> visibili) throws JSONException {
         JSONArray all = new JSONArray(json);
         List<Ha.Entity> out = new ArrayList<>();
+        Map<String, String> stati = new HashMap<>();
         for (int i = 0; i < all.length(); i++) {
             JSONObject o = all.optJSONObject(i);
             if (o == null) continue;
             String id = o.optString("entity_id", "");
+            stati.put(id, o.optString("state", ""));
             if (!comandabili.contains(id) && !visibili.contains(id)) continue;
             Ha.Entity e = Ha.entity(o);
             if (e == null) e = generica(o, id);
             if (e != null) out.add(e);
         }
         out.sort((a, b) -> a.kind != b.kind ? a.kind.compareTo(b.kind) : a.name.compareToIgnoreCase(b.name));
+        for (int i = 0; i < out.size(); i++) out.set(i, gruppo(out.get(i), stati));
         return out;
+    }
+
+    /**
+     * Un gruppo di luci (Hue) le cui lampadine non rispondono tutte, di solito spente dall'interruttore a muro:
+     * Home Assistant lo lascia "acceso" con l'ultimo stato. Per la TV è non disponibile, non una luce accesa.
+     */
+    static Ha.Entity gruppo(Ha.Entity e, Map<String, String> stati) {
+        if (e.membri.isEmpty()) return e;
+        boolean qualcuna = false, accesa = false;
+        for (String m : e.membri) {
+            String s = stati.get(m);
+            if (s == null) return e;
+            if (!s.equals("unavailable") && !s.equals("unknown")) qualcuna = true;
+            if (s.equals("on")) accesa = true;
+        }
+        String stato = !qualcuna ? "unavailable" : accesa ? "on" : "off";
+        if (stato.equals(e.state)) return e;
+        Ha.Entity g = new Ha.Entity(e.id, e.kind, e.name, stato, stato.equals("on") ? e.brightness : -1, e.current, e.target, e.unit);
+        g.dimmable = e.dimmable;
+        g.membri = e.membri;
+        return g;
     }
 
     /** Tapparelle e sensori che l'add-on originale non mostra: una tapparella come interruttore, il resto come valore. */
@@ -48,13 +74,19 @@ final class Casa {
             String si = state.equals("on") ? "Sì" : state.equals("off") ? "No" : state;
             return new Ha.Entity(id, Ha.Kind.SENSOR, name, si, -1, Double.NaN, Double.NaN, "");
         }
-        if (id.startsWith("cover.")) return new Ha.Entity(id, Ha.Kind.TOGGLE, name, state, -1, Double.NaN, Double.NaN, "");
+        if (id.startsWith("cover.")) {
+            Ha.Entity t = new Ha.Entity(id, Ha.Kind.TOGGLE, name, state, -1, Double.NaN, Double.NaN, "");
+            t.posizione = a.isNull("current_position") ? -1 : a.optInt("current_position", -1);
+            return t;
+        }
         return new Ha.Entity(id, Ha.Kind.SENSOR, name, state, -1, Double.NaN, Double.NaN,
                 a.optString("unit_of_measurement", ""));
     }
 
     /** OK su una riga: solo se l'entità è nell'elenco dei comandabili. Le serrature mai. */
     static Ha.Call premi(Ha.Entity e, Set<String> comandabili) {
+        // Le tapparelle hanno i loro tasti Alza / Ferma / Abbassa: OK sulla riga non le muove a caso.
+        if (e.domain().equals("cover")) return null;
         return comandabili.contains(e.id) && e.kind != Ha.Kind.LOCK ? Ha.press(e) : null;
     }
 
@@ -160,10 +192,10 @@ final class Casa {
         String s = e.state;
         if (e.domain().equals("cover")) {
             switch (s) {
-                case "open": return "Aperta";
+                case "open": return e.posizione > 0 && e.posizione < 100 ? "Aperta al " + e.posizione + " %" : "Aperta";
                 case "closed": return "Chiusa";
-                case "opening": return "In apertura";
-                case "closing": return "In chiusura";
+                case "opening": return "In salita…";
+                case "closing": return "In discesa…";
                 default: return s;
             }
         }

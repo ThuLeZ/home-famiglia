@@ -483,6 +483,63 @@ public class MainActivity extends Activity {
         map.mostra(Pianta.piano(piano), entities, config.rooms, stanza, ascoltoMappa());
     }
 
+    /**
+     * Una tapparella: lo stato con la posizione e, se è comandabile, i tasti Alza, Ferma e Abbassa sotto,
+     * come i pulsanti del clima. Il tasto premuto si vede subito e la riga dice "In salita…" o "In discesa…".
+     */
+    private void tapparella(Ha.Entity e) {
+        Row r = add(new Row(this, e.name, null, false, null, null));
+        r.setTag("ent:" + e.id);
+        r.setValue(Casa.valore(e));
+        if (!e.available()) {
+            r.setAlpha(0.45f);
+            return;
+        }
+        if (!config.control.contains(e.id)) return;
+        String[][] tasti = {{"open_cover", "Alza", "opening"}, {"stop_cover", "Ferma", null}, {"close_cover", "Abbassa", "closing"}};
+        LinearLayout fila = new LinearLayout(this);
+        fila.setOrientation(LinearLayout.HORIZONTAL);
+        for (String[] t : tasti) {
+            TextView b = new TextView(this);
+            b.setText(t[1]);
+            b.setTextSize(14);
+            Stile.carattere(b, 600);
+            b.setGravity(Gravity.CENTER);
+            b.setPadding(px(8), px(8), px(8), px(8));
+            b.setFocusable(true);
+            b.setClickable(true);
+            b.setTag("tapp:" + e.id + ":" + t[0]);
+            b.setNextFocusLeftId(t[0].equals("open_cover") ? map.getId() : View.NO_ID);
+            stilePulsante(b, false, false);
+            b.setOnFocusChangeListener((v, f) -> stilePulsante(b, false, false));
+            b.setOnClickListener(v -> muovi(e.id, t[0], t[2]));
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            p.rightMargin = px(6);
+            fila.addView(b, p);
+        }
+        LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        fp.bottomMargin = px(10);
+        dove.addView(fila, fp);
+    }
+
+    private void muovi(String id, String servizio, String stato) {
+        Ha.Entity e = attuale(id);
+        if (e == null) return;
+        if (stato != null) {
+            Ha.Entity p = new Ha.Entity(e.id, e.kind, e.name, stato, -1, e.current, e.target, e.unit);
+            p.posizione = e.posizione;
+            previsti.put(id, p);
+            previstiFino.put(id, System.currentTimeMillis() + PREVISTO_MS);
+            sostituisci(p);
+            scriviRiga(p);
+            map.mostra(Pianta.piano(piano), entities, config.rooms, stanza, ascoltoMappa());
+        }
+        send(Ha.call("cover", servizio, id, null), () -> {
+            previsti.remove(id);
+            load();
+        });
+    }
+
     /** OK su una luce o una presa: la riga cambia subito, il comando parte una volta. */
     private void premi(String id) {
         Ha.Entity e = attuale(id);
@@ -539,7 +596,8 @@ public class MainActivity extends Activity {
                 chip.setBackground(pannello());
                 chip.setPadding(px(16), px(8), px(16), px(8));
                 TextView k = new TextView(this);
-                k.setText(en[1]);
+                // "Consumo": è la potenza che la casa usa in questo momento, non un totale.
+                k.setText("casa".equals(en[2]) ? "Consumo" : en[1]);
                 k.setTextSize(12);
                 Stile.carattere(k, 500);
                 k.setTextColor(Stile.SOTTO);
@@ -607,6 +665,10 @@ public class MainActivity extends Activity {
     private void riga(Ha.Entity e) {
         if (Casa.scheda(e, config.control)) {
             schedaClima(e);
+            return;
+        }
+        if (e.domain().equals("cover")) {
+            tapparella(e);
             return;
         }
         Ha.Call press = Casa.premi(e, config.control);

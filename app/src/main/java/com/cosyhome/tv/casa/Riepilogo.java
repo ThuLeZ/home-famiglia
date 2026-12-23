@@ -16,6 +16,8 @@ final class Riepilogo {
     int finestre;
     String solare = "";
     String batteria = "";
+    /** Il consumo della casa in questo momento, come "1.6 kW". */
+    String consumo = "";
 
     static Riepilogo di(List<Ha.Entity> tutte, Map<String, String> stanze) {
         Riepilogo r = new Riepilogo();
@@ -35,13 +37,14 @@ final class Riepilogo {
             }
         }
         if (quante > 0) r.temperatura = Ha.number(Math.round(somma / quante * 10) / 10.0) + "°";
-        String solare = Pianta.energia("solare"), batteria = Pianta.energia("batteria");
+        String solare = Pianta.energia("solare"), batteria = Pianta.energia("batteria"), casa = Pianta.energia("casa");
         for (Ha.Entity e : tutte) {
             if (!e.available()) continue;
-            if (e.domain().equals("light") && "on".equals(e.state)) r.luci++;
+            if (e.domain().equals("light") && "on".equals(e.state) && !Pianta.contata(e, tutte)) r.luci++;
             if (e.kind == Ha.Kind.OPENING && "on".equals(e.state)) r.finestre++;
             if (e.id.equals(solare)) r.solare = Casa.valore(e);
             if (e.id.equals(batteria)) r.batteria = Casa.valore(e);
+            if (e.id.equals(casa)) r.consumo = Casa.valore(e);
         }
         return r;
     }

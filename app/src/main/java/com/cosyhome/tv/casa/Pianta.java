@@ -186,6 +186,12 @@ final class Pianta {
     }
 
     /** Temperatura, luci accese, finestre, tapparelle, lavatrice e asciugatrice, serratura: al più 3 righe. */
+    /** Un gruppo di luci le cui lampadine sono già nella stanza: si contano le lampadine, non anche il gruppo. */
+    static boolean contata(Ha.Entity gruppo, List<Ha.Entity> stanza) {
+        for (Ha.Entity e : stanza) if (gruppo.membri.contains(e.id)) return true;
+        return false;
+    }
+
     static Riassunto riassunto(List<Ha.Entity> stanza) {
         Riassunto r = new Riassunto();
         String temp = null;
@@ -206,7 +212,7 @@ final class Pianta {
                 } catch (NumberFormatException ignored) {
                 }
             }
-            if (d.equals("light") && "on".equals(e.state)) luci++;
+            if (d.equals("light") && "on".equals(e.state) && !contata(e, stanza)) luci++;
             if (e.kind == Ha.Kind.OPENING && "on".equals(e.state)) finestre++;
             if (d.equals("cover") && !"closed".equals(e.state)) tapparelle++;
             if (e.kind == Ha.Kind.LOCK) altro.add("locked".equals(e.state) ? "Chiusa a chiave" : "Non chiusa a chiave");

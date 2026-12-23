@@ -30,6 +30,10 @@ final class Ha {
         final int brightness;
         /** Lights that dim (supported_color_modes beyond "onoff"): only these take Left/Right. */
         boolean dimmable;
+        /** Light groups: the member lights (the group's entity_id attribute), else empty. */
+        List<String> membri = new ArrayList<>();
+        /** Covers: current_position 0 (closed) to 100 (open), or -1. */
+        int posizione = -1;
         final double current;
         final double target;
         final String unit;
@@ -148,6 +152,7 @@ final class Ha {
                 Entity luce = new Entity(id, Kind.TOGGLE, name, state, b, Double.NaN, Double.NaN, "");
                 List<String> modi = strings(a.optJSONArray("supported_color_modes"));
                 luce.dimmable = modi.isEmpty() ? b >= 0 : !(modi.size() == 1 && modi.get(0).equals("onoff"));
+                luce.membri = strings(a.optJSONArray("entity_id"));
                 return luce;
             case "switch":
             case "fan":

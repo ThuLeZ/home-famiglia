@@ -29,7 +29,8 @@ public class RiepilogoTest {
                 e("light.giardino", Ha.Kind.TOGGLE, "on", Double.NaN, ""),
                 e("binary_sensor.finestra_cucina", Ha.Kind.OPENING, "on", Double.NaN, ""),
                 e("sensor.solare", Ha.Kind.SENSOR, "1.24", Double.NaN, "kW"),
-                e("sensor.batteria", Ha.Kind.SENSOR, "23.6", Double.NaN, "%"));
+                e("sensor.batteria", Ha.Kind.SENSOR, "23.6", Double.NaN, "%"),
+                e("sensor.consumo", Ha.Kind.SENSOR, "1.552", Double.NaN, "kW"));
         Map<String, String> stanze = new HashMap<>();
         stanze.put("climate.taverna", "taverna");
         stanze.put("sensor.temp_cucina", "cucina");
@@ -40,6 +41,7 @@ public class RiepilogoTest {
         assertEquals(1, r.finestre);
         assertEquals("1.2 kW", r.solare);
         assertEquals("23.6 %", r.batteria);
+        assertEquals("il consumo della casa in questo momento", "1.6 kW", r.consumo);
     }
 
     @Test

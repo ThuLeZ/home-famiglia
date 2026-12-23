@@ -17,7 +17,7 @@ import org.json.JSONException;
  * di Jarvis; il token resta qui dentro. Legge Home Assistant al più una volta al minuto.
  */
 public class RiepilogoProvider extends ContentProvider {
-    static final String[] COLONNE = {"stato", "temperatura", "luci", "finestre", "solare", "batteria", "aggiornato"};
+    static final String[] COLONNE = {"stato", "temperatura", "luci", "finestre", "solare", "batteria", "aggiornato", "consumo"};
     private static final long OGNI_MS = 60_000;
     private static Object[] ultima;
     private static long quando;
@@ -43,7 +43,7 @@ public class RiepilogoProvider extends ContentProvider {
         Config cfg = Config.load(getContext());
         Object[] r;
         if (!cfg.complete()) {
-            r = new Object[]{"da configurare", "", 0, 0, "", "", ora};
+            r = new Object[]{"da configurare", "", 0, 0, "", "", ora, ""};
         } else {
             HaClient.Reply rep = new HaClient(cfg.url, cfg.token).get("/api/states");
             Riepilogo x = null;
@@ -53,8 +53,8 @@ public class RiepilogoProvider extends ContentProvider {
                 } catch (JSONException ignored) {
                 }
             }
-            r = x == null ? new Object[]{"non raggiungibile", "", 0, 0, "", "", ora}
-                    : new Object[]{"ok", x.temperatura, x.luci, x.finestre, x.solare, x.batteria, ora};
+            r = x == null ? new Object[]{"non raggiungibile", "", 0, 0, "", "", ora, ""}
+                    : new Object[]{"ok", x.temperatura, x.luci, x.finestre, x.solare, x.batteria, ora, x.consumo};
         }
         ultima = r;
         quando = ora;

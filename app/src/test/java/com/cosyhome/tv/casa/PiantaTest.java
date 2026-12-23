@@ -28,6 +28,7 @@ public class PiantaTest {
             + "{\"area\":\"cucina\",\"nome\":\"Cucina\",\"x1\":210,\"y1\":0,\"x2\":300,\"y2\":100},"
             + "{\"area\":\"giardino\",\"nome\":\"Giardino\",\"x1\":0,\"y1\":120,\"x2\":300,\"y2\":200,\"fuori\":true}]}],"
             + "\"energia\":[{\"id\":\"sensor.solare\",\"nome\":\"Solare\",\"ruolo\":\"solare\"},"
+            + "{\"id\":\"sensor.consumo\",\"nome\":\"Casa\",\"ruolo\":\"casa\"},"
             + "{\"id\":\"sensor.batteria\",\"nome\":\"Batteria\",\"ruolo\":\"batteria\"}]}";
 
     @org.junit.Before
@@ -53,7 +54,8 @@ public class PiantaTest {
         assertTrue(Pianta.PIANI.get(1).stanza("giardino").fuori);
         assertArrayEquals(new int[]{0, 0, 300, 4}, Pianta.PIANI.get(0).muri);
         assertEquals("sensor.batteria", Pianta.energia("batteria"));
-        assertEquals("", Pianta.energia("casa"));
+        assertEquals("sensor.consumo", Pianta.energia("casa"));
+        assertEquals("", Pianta.energia("vento"));
     }
 
     @Test

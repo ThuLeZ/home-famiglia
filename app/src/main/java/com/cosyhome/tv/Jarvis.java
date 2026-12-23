@@ -23,10 +23,11 @@ final class Jarvis {
 
     /** What the card shows. state is "ok" when Jarvis reached Home Assistant. */
     static final class Summary {
-        final String state, temperature, solar, battery;
+        final String state, temperature, solar, battery, power;
         final int lights, windows;
 
-        Summary(String state, String temperature, int lights, int windows, String solar, String battery) {
+        Summary(String state, String temperature, int lights, int windows, String solar, String battery, String power) {
+            this.power = power;
             this.state = state;
             this.temperature = temperature;
             this.lights = lights;
@@ -56,7 +57,7 @@ final class Jarvis {
         SharedPreferences p = prefs(ctx);
         if (!p.contains("state")) return null;
         return new Summary(p.getString("state", ""), p.getString("temperature", ""), p.getInt("lights", 0),
-                p.getInt("windows", 0), p.getString("solar", ""), p.getString("battery", ""));
+                p.getInt("windows", 0), p.getString("solar", ""), p.getString("battery", ""), p.getString("power", ""));
     }
 
     /** Asks Jarvis for the summary; true when it changed. Off the main thread: Jarvis may call Home Assistant. */
@@ -65,15 +66,15 @@ final class Jarvis {
         try (Cursor c = ctx.getContentResolver().query(summary(ctx), null, null, null, null)) {
             if (c == null || !c.moveToFirst()) return false;
             String state = text(c, "stato"), temperature = text(c, "temperatura"), solar = text(c, "solare"),
-                    battery = text(c, "batteria");
+                    battery = text(c, "batteria"), power = text(c, "consumo");
             int lights = number(c, "luci"), windows = number(c, "finestre");
             SharedPreferences p = prefs(ctx);
             boolean changed = !state.equals(p.getString("state", null)) || !temperature.equals(p.getString("temperature", ""))
                     || lights != p.getInt("lights", -1) || windows != p.getInt("windows", -1)
-                    || !solar.equals(p.getString("solar", "")) || !battery.equals(p.getString("battery", ""));
+                    || !solar.equals(p.getString("solar", "")) || !battery.equals(p.getString("battery", "")) || !power.equals(p.getString("power", ""));
             if (changed) {
                 p.edit().putString("state", state).putString("temperature", temperature).putInt("lights", lights)
-                        .putInt("windows", windows).putString("solar", solar).putString("battery", battery).apply();
+                        .putInt("windows", windows).putString("solar", solar).putString("battery", battery).putString("power", power).apply();
             }
             return changed;
         } catch (RuntimeException e) {

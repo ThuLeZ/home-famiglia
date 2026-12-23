@@ -24,6 +24,33 @@ public class CasaTest {
     }
 
     @Test
+    public void gruppoConLeLampadineSpenteAlMuroNonEAcceso() throws Exception {
+        String json = "[{\"entity_id\":\"light.gruppo\",\"state\":\"on\",\"attributes\":{\"entity_id\":[\"light.lampadina\"],"
+                + "\"supported_color_modes\":[\"brightness\"],\"brightness\":100}},"
+                + "{\"entity_id\":\"light.lampadina\",\"state\":\"unavailable\",\"attributes\":{}},"
+                + "{\"entity_id\":\"light.doppio\",\"state\":\"on\",\"attributes\":{\"entity_id\":[\"light.a\",\"light.b\"]}},"
+                + "{\"entity_id\":\"light.a\",\"state\":\"on\",\"attributes\":{}},"
+                + "{\"entity_id\":\"light.b\",\"state\":\"unavailable\",\"attributes\":{}}]";
+        List<Ha.Entity> l = Casa.filtra(json, set("light.gruppo", "light.doppio", "light.a"), set());
+        Ha.Entity g = null, d = null;
+        for (Ha.Entity e : l) {
+            if (e.id.equals("light.gruppo")) g = e;
+            if (e.id.equals("light.doppio")) d = e;
+        }
+        assertFalse("Home Assistant lo lascia acceso, ma nessuna lampadina risponde", g.available());
+        assertEquals("on", d.state);
+        assertEquals("il gruppo non si conta due volte con la sua lampadina", "1 luce accesa", Pianta.riassunto(l).righe.get(0));
+    }
+
+    @Test
+    public void tapparellaConPosizioneEOkCheNonLaMuove() throws Exception {
+        String json = "[{\"entity_id\":\"cover.t\",\"state\":\"open\",\"attributes\":{\"current_position\":50}}]";
+        Ha.Entity t = Casa.filtra(json, set("cover.t"), set()).get(0);
+        assertEquals("Aperta al 50 %", Casa.valore(t));
+        assertNull("i tasti Alza / Ferma / Abbassa la muovono, non OK sulla riga", Casa.premi(t, set("cover.t")));
+    }
+
+    @Test
     public void mostraSoloGliElenchi() throws Exception {
         List<Ha.Entity> l = Casa.filtra(STATI, set("light.cucina", "cover.tapparella"),
                 set("lock.ingresso", "sensor.powerwall", "sensor.lavatrice"));
@@ -42,7 +69,7 @@ public class CasaTest {
             if (e.id.equals("lock.ingresso")) assertNull(Casa.premi(e, c));
             if (e.id.equals("sensor.powerwall")) assertNull(Casa.premi(e, c));
             if (e.id.equals("light.cucina")) assertNotNull(Casa.premi(e, c));
-            if (e.id.equals("cover.tapparella")) assertNotNull(Casa.premi(e, c));
+            if (e.id.equals("cover.tapparella")) assertNull("le tapparelle si muovono con i loro tasti", Casa.premi(e, c));
         }
     }
 
