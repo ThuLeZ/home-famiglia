@@ -547,7 +547,7 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         return out;
     }
 
-    /** "19.5° in casa · 2 luci accese" over "1 finestra aperta · Consumo 1.6 kW · Solare 0 kW · Batteria 24 %". */
+    /** "19.5° in casa · 2 luci accese" over "1 finestra aperta" and "Consumo 1.6 kW · Solare 0 kW · Batteria 24 %". */
     private View jarvisCard() {
         if (!Jarvis.installed(this)) return null;
         Jarvis.Summary s = Jarvis.cached(this);
@@ -560,12 +560,12 @@ public class HomeActivity extends Activity implements SceneView.Listener {
             if (!s.temperature.isEmpty()) top.add(getString(R.string.casa_jarvis_inside, s.temperature));
             top.add(s.lights == 0 ? getString(R.string.casa_jarvis_dark)
                     : getResources().getQuantityString(R.plurals.casa_jarvis_lights, s.lights, s.lights));
-            if (s.windows > 0) bottom.add(getResources().getQuantityString(R.plurals.casa_jarvis_windows, s.windows, s.windows));
+            String finestre = s.windows > 0 ? getResources().getQuantityString(R.plurals.casa_jarvis_windows, s.windows, s.windows) : "";
             if (!s.power.isEmpty()) bottom.add(getString(R.string.casa_jarvis_power, s.power));
             if (!s.solar.isEmpty()) bottom.add(getString(R.string.casa_jarvis_solar, s.solar));
             if (!s.battery.isEmpty()) bottom.add(getString(R.string.casa_jarvis_battery, s.battery));
             first = TextUtils.join(" · ", top);
-            second = TextUtils.join(" · ", bottom);
+            second = finestre.isEmpty() ? TextUtils.join(" · ", bottom) : finestre + "\n" + TextUtils.join(" · ", bottom);
         }
         return casaCard(CasaCard.jarvis(this, getString(R.string.casa_jarvis), first, second, DOCK_REST_ALPHA, () -> {
             Intent open = Jarvis.launch(this);
