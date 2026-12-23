@@ -38,7 +38,8 @@
         android:icon="@drawable/ic_launcher"
         android:banner="@drawable/banner"
         android:theme="@style/Theme.Cosy"
-        android:allowBackup="false">
+        android:allowBackup="false"
+        android:networkSecurityConfig="@xml/rete">
 
         <activity
             android:name=".HomeActivity"
@@ -104,5 +105,27 @@
                 <action android:name="com.famiglia.home.HOME" />
             </intent-filter>
         </receiver>
+        <!-- Le pagine del menu in alto: Casa, TriCore e le telecamere, sopra la Home. TriCore disegna con la
+             scheda grafica in un processo suo: se si blocca, la Home resta in piedi. -->
+        <activity android:name=".casa.MainActivity" android:exported="false"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+        <activity android:name=".tricore.StatoActivity" android:exported="false" android:process=":tricore"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+        <activity android:name=".camere.EsterneActivity" android:exported="false"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+        <activity android:name=".camere.InterneActivity" android:exported="false"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+
+        <!-- La configurazione di ogni pagina arriva da adb con `content write` (token compreso): mai nel
+             repository né nell'APK. Solo la shell ADB può scrivere (WRITE_SECURE_SETTINGS). -->
+        <provider android:name=".casa.ConfigProvider" android:authorities="${applicationId}.casa"
+            android:exported="true" android:permission="android.permission.WRITE_SECURE_SETTINGS" />
+        <provider android:name=".tricore.ConfigProvider" android:authorities="${applicationId}.tricore"
+            android:exported="true" android:permission="android.permission.WRITE_SECURE_SETTINGS" />
+        <provider android:name=".camere.ConfigProvider" android:authorities="${applicationId}.camere"
+            android:exported="true" android:permission="android.permission.WRITE_SECURE_SETTINGS" />
+        <!-- Il riassunto della casa per il riquadro Casa della Home: solo per l'app stessa. -->
+        <provider android:name=".casa.RiepilogoProvider" android:authorities="${applicationId}.riepilogo"
+            android:exported="false" />
     </application>
 </manifest>

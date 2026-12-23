@@ -15,8 +15,10 @@ import android.util.Log;
  */
 final class Jarvis {
 
-    static final String PKG = "casa.jarvis.tv";
-    private static final Uri SUMMARY = Uri.parse("content://" + PKG + ".riepilogo");
+    /** Casa è una pagina della Home: il riassunto arriva dal suo provider, nella stessa app. */
+    private static Uri summary(Context ctx) {
+        return Uri.parse("content://" + ctx.getPackageName() + ".riepilogo");
+    }
     private static final String TAG = "FamigliaJarvis", PREFS = "jarvis";
 
     /** What the card shows. state is "ok" when Jarvis reached Home Assistant. */
@@ -42,12 +44,11 @@ final class Jarvis {
     }
 
     static Intent launch(Context ctx) {
-        Intent i = ctx.getPackageManager().getLeanbackLaunchIntentForPackage(PKG);
-        return i != null ? i : ctx.getPackageManager().getLaunchIntentForPackage(PKG);
+        return new Intent(ctx, com.cosyhome.tv.casa.MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION);
     }
 
     static boolean installed(Context ctx) {
-        return launch(ctx) != null;
+        return true;
     }
 
     /** The last summary, or null before the first one. */
@@ -61,7 +62,7 @@ final class Jarvis {
     /** Asks Jarvis for the summary; true when it changed. Off the main thread: Jarvis may call Home Assistant. */
     static boolean refresh(Context ctx) {
         if (!installed(ctx)) return false;
-        try (Cursor c = ctx.getContentResolver().query(SUMMARY, null, null, null, null)) {
+        try (Cursor c = ctx.getContentResolver().query(summary(ctx), null, null, null, null)) {
             if (c == null || !c.moveToFirst()) return false;
             String state = text(c, "stato"), temperature = text(c, "temperatura"), solar = text(c, "solare"),
                     battery = text(c, "batteria");
