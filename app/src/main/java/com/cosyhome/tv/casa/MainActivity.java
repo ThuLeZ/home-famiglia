@@ -86,6 +86,28 @@ public class MainActivity extends Activity {
     private final Map<String, Runnable> invii = new HashMap<>();
     /** Dopo OK sulla mappa: il fuoco va sulla prima riga della stanza. */
     private boolean apriStanza;
+    /** Dove aggiungono heading, nota, add: la sezione della stanza o il resto del pannello. */
+    private LinearLayout dove;
+    private LinearLayout stanzaBox;
+    /** La struttura del pannello all'ultimo build: se non cambia, i dati nuovi si scrivono sulle righe esistenti. */
+    private String ultimaFirma = "";
+    private MappaView.Scelta mappaAscolto;
+    /**
+     * Quello che la TV ha appena chiesto (luce accesa, spenta, luminosità), mostrato subito e tenuto per qualche
+     * secondo anche se Home Assistant non l'ha ancora confermato: niente righe che tornano indietro per un attimo.
+     */
+    private final Map<String, Ha.Entity> previsti = new HashMap<>();
+    private final Map<String, Long> previstiFino = new HashMap<>();
+    private static final long PREVISTO_MS = 5_000;
+    /** Luminosità scelta con le frecce e non ancora inviata: un solo comando dopo l'ultima pressione. */
+    private final Map<String, Integer> luminosita = new HashMap<>();
+    private static final long LUCE_PAUSA_MS = 450;
+    private final Runnable cambioStanza = () -> {
+        if (stanzaBox != null && config.complete()) {
+            costruisciStanza(Pianta.piano(piano));
+            ultimaFirma = firma();
+        }
+    };
     private final Runnable refresh = new Runnable() {
         @Override
         public void run() {
@@ -155,6 +177,7 @@ public class MainActivity extends Activity {
         tabs.addView(tabTerra);
         left.addView(tabs);
         map = new MappaView(this);
+        map.setId(View.generateViewId());
         left.addView(map, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.63f);
         lp.rightMargin = px(18);
@@ -168,7 +191,7 @@ public class MainActivity extends Activity {
         body.addView(scroll, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.37f));
         setContentView(root);
         // Il menu delle pagine della Home, in cima al centro.
-        android.widget.LinearLayout pagine = com.cosyhome.tv.Pagine.inCima(this, root, com.cosyhome.tv.Pagine.CASA);
+        android.widget.LinearLayout pagine = com.cosyhome.tv.Pagine.inCima(this, root, com.cosyhome.tv.Pagine.CASA, () -> map.requestFocus());
         if (getIntent().getBooleanExtra("pagine.fuoco", false)) pagine.post(() -> com.cosyhome.tv.Pagine.fuoco(pagine));
     }
 
@@ -182,6 +205,22 @@ public class MainActivity extends Activity {
         build();
         map.requestFocus();
         if (config.complete()) main.post(refresh);
+    }
+
+    /** Indietro dal pannello di destra torna sulla mappa; dalla mappa o dal menu chiude la pagina. */
+    @Override
+    public void onBackPressed() {
+        View f = getCurrentFocus();
+        if (f != null && f != map && isDescendant(rows, f)) {
+            map.requestFocus();
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    private static boolean isDescendant(ViewGroup g, View v) {
+        for (android.view.ViewParent p = v.getParent(); p != null; p = p.getParent()) if (p == g) return true;
+        return false;
     }
 
     @Override
@@ -217,7 +256,7 @@ public class MainActivity extends Activity {
                 if (isFinishing()) return;
                 problem = w;
                 if (f != null) entities = f;
-                build();
+                aggiorna();
             });
         });
     }
@@ -252,33 +291,44 @@ public class MainActivity extends Activity {
         stileTab(tabPrimo, piano == 0);
         stileTab(tabTerra, piano == 1);
         Pianta.Piano p = Pianta.piano(piano);
-        map.mostra(p, entities, config.rooms, stanza, new MappaView.Scelta() {
+        if (mappaAscolto == null) mappaAscolto = new MappaView.Scelta() {
             @Override
             public void selezionata(String area) {
+                // La mappa si sposta subito; il pannello della stanza si rifà quando le frecce si fermano.
                 stanza = area;
-                build();
+                main.removeCallbacks(cambioStanza);
+                main.postDelayed(cambioStanza, 160);
             }
 
             @Override
             public void aperta(String area) {
+                main.removeCallbacks(cambioStanza);
                 stanza = area;
-                apriStanza = true;
-                build();
+                cambioStanza.run();
+                entraNellaStanza();
             }
-        });
+
+            @Override
+            public boolean bordo(int dx, int dy) {
+                if (dx > 0) return entraNellaStanza();
+                if (dy < 0) return (piano == 0 ? tabPrimo : tabTerra).requestFocus();
+                return false;
+            }
+        };
+        map.mostra(p, entities, config.rooms, stanza, mappaAscolto);
 
         int focused = rows.indexOfChild(rows.getFocusedChild());
         View fuoco = rows.findFocus();
         Object chiave = fuoco == null ? null : fuoco.getTag();
         rows.removeAllViews();
-        int primaRigaStanza = -1;
+        dove = rows;
+        stanzaBox = null;
+        ultimaFirma = firma();
         if (config.complete()) {
-            Pianta.Stanza s = p.stanza(stanza);
-            heading(s == null ? "Stanza" : s.nome);
-            List<Ha.Entity> qui = Pianta.della(stanza, entities, config.rooms);
-            if (qui.isEmpty()) nota("Nessun dispositivo collegato alla TV in questa stanza.");
-            primaRigaStanza = rows.getChildCount();
-            for (Ha.Entity e : qui) riga(e);
+            stanzaBox = new LinearLayout(this);
+            stanzaBox.setOrientation(LinearLayout.VERTICAL);
+            rows.addView(stanzaBox, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            costruisciStanza(p);
 
             heading("Jarvis");
             TextView reply = new TextView(this);
@@ -311,12 +361,7 @@ public class MainActivity extends Activity {
 
         if (apriStanza) {
             apriStanza = false;
-            for (int i = Math.max(primaRigaStanza, 0); i < rows.getChildCount(); i++) {
-                if (rows.getChildAt(i).isFocusable()) {
-                    rows.getChildAt(i).requestFocus();
-                    return;
-                }
-            }
+            if (entraNellaStanza()) return;
         }
         if (!config.complete()) {
             url.requestFocus();
@@ -331,6 +376,156 @@ public class MainActivity extends Activity {
         }
         View keep = focused >= 0 && focused < rows.getChildCount() ? rows.getChildAt(focused) : null;
         if (keep != null && keep.isFocusable()) keep.requestFocus();
+    }
+
+    /** La sezione della stanza scelta, in cima al pannello: si rifà da sola quando cambia la stanza. */
+    private void costruisciStanza(Pianta.Piano p) {
+        View f = stanzaBox.findFocus();
+        Object chiave = f == null ? null : f.getTag();
+        stanzaBox.removeAllViews();
+        LinearLayout prima = dove;
+        dove = stanzaBox;
+        Pianta.Stanza s = p.stanza(stanza);
+        heading(s == null ? "Stanza" : s.nome);
+        List<Ha.Entity> qui = Pianta.della(stanza, entities, config.rooms);
+        if (qui.isEmpty()) nota("Nessun dispositivo collegato alla TV in questa stanza.");
+        for (Ha.Entity e : qui) riga(e);
+        dove = prima;
+        if (chiave != null) {
+            View v = stanzaBox.findViewWithTag(chiave);
+            if (v != null) v.requestFocus();
+            else map.requestFocus();
+        }
+    }
+
+    /** Il fuoco sulla prima riga comandabile della stanza; false se non ce n'è. */
+    private boolean entraNellaStanza() {
+        if (stanzaBox == null) return false;
+        java.util.ArrayList<View> tutte = stanzaBox.getFocusables(View.FOCUS_DOWN);
+        if (tutte.isEmpty()) return false;
+        tutte.get(0).requestFocus();
+        return true;
+    }
+
+    /** Cosa c'è nel pannello: stanza, entità e stato dei climi. Uguale → si aggiornano solo i valori. */
+    private String firma() {
+        StringBuilder b = new StringBuilder();
+        b.append(config.complete()).append('|').append(problem == null).append('|').append(piano).append('|')
+                .append(stanza).append('|').append(jarvisReply).append('|').append(attese.keySet()).append(bozze.keySet());
+        for (Ha.Entity e : entities) {
+            b.append(e.id).append(',');
+            if (Casa.scheda(e, config.control)) b.append(e.state).append(e.target).append(e.current).append(e.preset).append(',');
+            b.append(e.available()).append(';');
+        }
+        return b.toString();
+    }
+
+    /** Dati nuovi da Home Assistant: se il pannello ha la stessa forma, scrive i valori sulle righe che ci sono. */
+    private void aggiorna() {
+        applicaPrevisti();
+        if (stanzaBox == null || !firma().equals(ultimaFirma)) {
+            build();
+            return;
+        }
+        clock.setText(new SimpleDateFormat("HH:mm", Locale.ITALY).format(new Date()));
+        status.setText(entities.isEmpty() ? "Collegamento in corso…" : "Casa collegata · si aggiorna da sola");
+        energia();
+        map.mostra(Pianta.piano(piano), entities, config.rooms, stanza, ascoltoMappa());
+        for (Ha.Entity e : entities) scriviRiga(e);
+    }
+
+    private void scriviRiga(Ha.Entity e) {
+        View v = rows.findViewWithTag("ent:" + e.id);
+        if (!(v instanceof Row)) return;
+        Row r = (Row) v;
+        r.setValue(Casa.valore(e));
+        if (e.dimmable) r.setBar("on".equals(e.state) ? e.brightness / 100f : 0f);
+        r.setAlpha(e.available() ? 1f : 0.45f);
+    }
+
+    /** Lo stato chiesto resta in vista finché Home Assistant non lo conferma, al più qualche secondo. */
+    private void applicaPrevisti() {
+        long ora = System.currentTimeMillis();
+        for (String id : new ArrayList<>(previsti.keySet())) {
+            Ha.Entity p = previsti.get(id);
+            Ha.Entity vera = attuale(id);
+            boolean confermato = vera != null && vera.state.equals(p.state)
+                    && (p.brightness < 0 || !"on".equals(p.state) || Math.abs(vera.brightness - p.brightness) <= 2);
+            boolean inCorso = luminosita.containsKey(id);
+            if (!inCorso && (confermato || ora > previstiFino.get(id))) {
+                previsti.remove(id);
+                previstiFino.remove(id);
+                continue;
+            }
+            sostituisci(p);
+        }
+    }
+
+    private Ha.Entity attuale(String id) {
+        for (Ha.Entity e : entities) if (e.id.equals(id)) return e;
+        return null;
+    }
+
+    private void sostituisci(Ha.Entity nuova) {
+        List<Ha.Entity> l = new ArrayList<>(entities);
+        for (int i = 0; i < l.size(); i++) if (l.get(i).id.equals(nuova.id)) l.set(i, nuova);
+        entities = l;
+    }
+
+    /** Mostra subito lo stato chiesto, sulla riga e sulla mappa, prima della risposta di Home Assistant. */
+    private void mostraSubito(Ha.Entity e, String stato, int luce) {
+        Ha.Entity p = new Ha.Entity(e.id, e.kind, e.name, stato, luce, e.current, e.target, e.unit);
+        p.dimmable = e.dimmable;
+        previsti.put(e.id, p);
+        previstiFino.put(e.id, System.currentTimeMillis() + PREVISTO_MS);
+        sostituisci(p);
+        scriviRiga(p);
+        map.mostra(Pianta.piano(piano), entities, config.rooms, stanza, ascoltoMappa());
+    }
+
+    /** OK su una luce o una presa: la riga cambia subito, il comando parte una volta. */
+    private void premi(String id) {
+        Ha.Entity e = attuale(id);
+        if (e == null) return;
+        Ha.Call c = Casa.premi(e, config.control);
+        if (c == null) return;
+        if (e.kind == Ha.Kind.TOGGLE && e.available()) {
+            boolean acceso = "on".equals(e.state);
+            mostraSubito(e, acceso ? "off" : "on", acceso || e.brightness > 0 ? e.brightness : -1);
+        }
+        send(c, () -> {
+            previsti.remove(id);
+            load();
+        });
+    }
+
+    /** Sinistra/destra su una luce: la barra si muove subito di 10 %, il comando parte quando i tasti si fermano. */
+    private void passoLuce(String id, int d) {
+        Ha.Entity e = attuale(id);
+        if (e == null || Casa.passo(e, config.control, d) == null) return;
+        int base = luminosita.containsKey(id) ? luminosita.get(id) : "on".equals(e.state) ? Math.max(e.brightness, 0) : 0;
+        int nuova = Math.max(0, Math.min(100, (base + d * 10) / 10 * 10));
+        luminosita.put(id, nuova);
+        mostraSubito(e, nuova > 0 ? "on" : "off", nuova);
+        Runnable vecchio = invii.remove("luce:" + id);
+        if (vecchio != null) main.removeCallbacks(vecchio);
+        Runnable invio = () -> {
+            invii.remove("luce:" + id);
+            Integer v = luminosita.remove(id);
+            if (v == null) return;
+            previstiFino.put(id, System.currentTimeMillis() + PREVISTO_MS);
+            send(v > 0 ? Ha.call("light", "turn_on", id, "\"brightness_pct\":" + v) : Ha.call("light", "turn_off", id, null),
+                    () -> {
+                        previsti.remove(id);
+                        load();
+                    });
+        };
+        invii.put("luce:" + id, invio);
+        main.postDelayed(invio, LUCE_PAUSA_MS);
+    }
+
+    private MappaView.Scelta ascoltoMappa() {
+        return mappaAscolto;
     }
 
     /** I tre valori dell'energia in alto: solare, consumo della casa, batteria. */
@@ -376,6 +571,12 @@ public class MainActivity extends Activity {
         t.setPadding(px(16), px(8), px(16), px(8));
         t.setFocusable(true);
         t.setClickable(true);
+        t.setOnKeyListener((v, k, ev) -> {
+            if (ev.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
+            if (k == android.view.KeyEvent.KEYCODE_DPAD_DOWN) return map.requestFocus();
+            if (k == android.view.KeyEvent.KEYCODE_DPAD_RIGHT && indice == 1) return true;
+            return false;
+        });
         t.setOnClickListener(v -> {
             if (piano == indice) return;
             piano = indice;
@@ -410,9 +611,11 @@ public class MainActivity extends Activity {
         }
         Ha.Call press = Casa.premi(e, config.control);
         boolean steps = Casa.passo(e, config.control, 1) != null;
-        boolean bar = e.kind == Ha.Kind.TOGGLE && e.brightness >= 0;
-        Row r = add(new Row(this, e.name, null, bar, press == null ? null : () -> send(Casa.premi(e, config.control)),
-                steps ? d -> send(Casa.passo(e, config.control, d)) : null));
+        boolean bar = e.kind == Ha.Kind.TOGGLE && e.dimmable;
+        String id = e.id;
+        Row r = add(new Row(this, e.name, null, bar, press == null ? null : () -> premi(id),
+                steps ? d -> passoLuce(id, d) : null));
+        r.setTag("ent:" + e.id);
         r.setValue(Casa.valore(e));
         if (bar) r.setBar("on".equals(e.state) ? e.brightness / 100f : 0f);
         if (!e.available()) r.setAlpha(0.45f);
@@ -479,7 +682,7 @@ public class MainActivity extends Activity {
             }
             LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             fp.bottomMargin = px(6);
-            rows.addView(fila, fp);
+            dove.addView(fila, fp);
         }
         if (Casa.fuoriCasa(e)) {
             Row f = add(new Row(this, "Fuori casa", null, false, () -> fuoriCasa(e), null));
@@ -671,8 +874,9 @@ public class MainActivity extends Activity {
         Stile.carattere(h, 600);
         h.setTextColor(Stile.BIANCO);
         h.setShadowLayer(6, 0, 1, 0xCC000000);
-        h.setPadding(px(2), px(rows.getChildCount() == 0 ? 2 : 18), 0, px(8));
-        rows.addView(h);
+        boolean primo = dove == stanzaBox && dove.getChildCount() == 0 || dove.getChildCount() == 0 && rows.getChildCount() == 0;
+        h.setPadding(px(2), px(primo ? 2 : 18), 0, px(8));
+        dove.addView(h);
     }
 
     private void nota(String text) {
@@ -682,13 +886,15 @@ public class MainActivity extends Activity {
         n.setTextColor(Stile.SPENTO);
         Stile.carattere(n, 400);
         n.setPadding(px(6), px(2), 0, px(4));
-        rows.addView(n);
+        dove.addView(n);
     }
 
     private Row add(Row r) {
+        // Sinistra dal pannello torna sempre sulla mappa (sulle luci regolabili sinistra/destra è la luminosità).
+        r.setNextFocusLeftId(map.getId());
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         p.bottomMargin = px(6);
-        rows.addView(r, p);
+        dove.addView(r, p);
         return r;
     }
 

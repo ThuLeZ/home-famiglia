@@ -2,6 +2,7 @@ package com.cosyhome.tv.casa;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -82,6 +83,16 @@ public class HaTest {
         assertNull(Ha.press(find(all, "sensor.nursery_temperature")));
         assertNull(Ha.press(find(all, "light.garage")));
         assertNull("switches don't dim", Ha.step(find(all, "switch.fan_plug"), 1));
+    }
+
+    @Test
+    public void onOffLightsNeverGetBrightnessCommands() throws Exception {
+        List<Ha.Entity> all = Ha.parse("[{\"entity_id\":\"light.studio\",\"state\":\"on\",\"attributes\":"
+                + "{\"supported_color_modes\":[\"onoff\"]}},"
+                + "{\"entity_id\":\"light.salotto\",\"state\":\"off\",\"attributes\":"
+                + "{\"brightness\":null,\"supported_color_modes\":[\"color_temp\",\"xy\"]}}]");
+        assertNull("Left on an on/off light must not switch it off", Ha.step(find(all, "light.studio"), -1));
+        assertNotNull("a dimmable light dims even while off", Ha.step(find(all, "light.salotto"), 1));
     }
 
     @Test

@@ -72,7 +72,12 @@ public final class Pagine {
 
     /** La barra in cima a una pagina fatta a FrameLayout, centrata. */
     public static LinearLayout inCima(Activity a, FrameLayout radice, int attuale) {
-        LinearLayout b = barra(a, attuale, null);
+        return inCima(a, radice, attuale, null);
+    }
+
+    /** Come sopra, con dove va il fuoco premendo giù dal menu. */
+    public static LinearLayout inCima(Activity a, FrameLayout radice, int attuale, Runnable giu) {
+        LinearLayout b = barra(a, attuale, giu);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         lp.topMargin = Math.round(14 * a.getResources().getDisplayMetrics().density);

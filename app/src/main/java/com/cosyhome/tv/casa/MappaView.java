@@ -31,6 +31,9 @@ final class MappaView extends View {
 
         /** OK sulla stanza. */
         void aperta(String area);
+
+        /** Freccia oltre l'ultima stanza in quella direzione: true se il fuoco è andato altrove. */
+        boolean bordo(int dx, int dy);
     }
 
     /** Colori di Home Famiglia: avorio per i muri, ambra per le luci, rosso tenue per le finestre aperte. */
@@ -89,7 +92,11 @@ final class MappaView extends View {
                 return super.onKeyDown(keyCode, event);
         }
         String nuova = piano == null ? null : Pianta.vicina(piano, scelta, dx, dy);
-        if (nuova == null) return super.onKeyDown(keyCode, event);
+        if (nuova == null) {
+            // Al bordo: il fuoco va dove ci si aspetta (pannello a destra, piani in alto), mai a caso.
+            if (ascolto != null && ascolto.bordo(dx, dy)) return true;
+            return true;
+        }
         scelta = nuova;
         invalidate();
         if (ascolto != null) ascolto.selezionata(nuova);

@@ -28,6 +28,8 @@ final class Ha {
         final String state;
         /** Lights: 0 to 100, or -1. */
         final int brightness;
+        /** Lights that dim (supported_color_modes beyond "onoff"): only these take Left/Right. */
+        boolean dimmable;
         final double current;
         final double target;
         final String unit;
@@ -143,7 +145,10 @@ final class Ha {
                 return new Entity(id, Kind.SCENE, name, state, -1, Double.NaN, Double.NaN, "");
             case "light":
                 int b = a.has("brightness") && !a.isNull("brightness") ? (int) Math.round(a.optDouble("brightness", 0) * 100 / 255) : -1;
-                return new Entity(id, Kind.TOGGLE, name, state, b, Double.NaN, Double.NaN, "");
+                Entity luce = new Entity(id, Kind.TOGGLE, name, state, b, Double.NaN, Double.NaN, "");
+                List<String> modi = strings(a.optJSONArray("supported_color_modes"));
+                luce.dimmable = modi.isEmpty() ? b >= 0 : !(modi.size() == 1 && modi.get(0).equals("onoff"));
+                return luce;
             case "switch":
             case "fan":
             case "input_boolean":
@@ -184,7 +189,7 @@ final class Ha {
     /** Left (-1) or Right (+1) on a row: dims a light by 10 %, or moves a thermostat by half a degree. */
     static Call step(Entity e, int direction) {
         if (!e.available()) return null;
-        if (e.kind == Kind.TOGGLE && e.domain().equals("light")) {
+        if (e.kind == Kind.TOGGLE && e.domain().equals("light") && e.dimmable) {
             return call("light", "turn_on", e.id, "\"brightness_step_pct\":" + (direction * 10));
         }
         if (e.kind == Kind.CLIMATE && !Double.isNaN(e.target)) {

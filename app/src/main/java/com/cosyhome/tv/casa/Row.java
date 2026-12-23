@@ -62,6 +62,7 @@ final class Row extends LinearLayout {
         addView(text, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
 
         if (bar) {
+            // La barra della luminosità sotto il nome: il nome resta su una riga anche con le luci dai nomi lunghi.
             LinearLayout track = new LinearLayout(context);
             track.setOrientation(HORIZONTAL);
             track.setBackgroundColor(0x33FFFFFF);
@@ -70,14 +71,14 @@ final class Row extends LinearLayout {
             rest = new View(context);
             track.addView(fill, new LayoutParams(0, LayoutParams.MATCH_PARENT, 0f));
             track.addView(rest, new LayoutParams(0, LayoutParams.MATCH_PARENT, 1f));
-            FrameLayout holder = new FrameLayout(context);
-            holder.addView(track, new FrameLayout.LayoutParams(Math.round(110 * dp), Math.round(4 * dp), Gravity.CENTER_VERTICAL));
-            LayoutParams hp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
-            hp.rightMargin = Math.round(16 * dp);
-            addView(holder, hp);
+            LayoutParams tp = new LayoutParams(Math.round(180 * dp), Math.round(4 * dp));
+            tp.topMargin = Math.round(8 * dp);
+            text.addView(track, tp);
         } else {
             fill = rest = null;
         }
+        label.setSingleLine(true);
+        label.setEllipsize(android.text.TextUtils.TruncateAt.END);
 
         value = new TextView(context);
         value.setTextSize(15);
