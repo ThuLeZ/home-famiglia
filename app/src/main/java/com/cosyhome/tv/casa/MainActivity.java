@@ -235,9 +235,16 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
+    /** Quando sono stati chiesti i nomi delle aree; si richiedono ogni NOMI_MS. */
+    private long nomiChiesti;
+    private static final long NOMI_MS = 10 * 60_000;
+
     private void load() {
         Config c = config;
+        boolean chiediNomi = System.currentTimeMillis() - nomiChiesti > NOMI_MS;
+        if (chiediNomi) nomiChiesti = System.currentTimeMillis();
         net.execute(() -> {
+            if (chiediNomi) nomi(c);
             HaClient.Reply r = new HaClient(c.url, c.token).get("/api/states");
             List<Ha.Entity> found = null;
             String why = null;
@@ -258,6 +265,29 @@ public class MainActivity extends Activity {
                 if (f != null) entities = f;
                 aggiorna();
             });
+        });
+    }
+
+    /** I nomi delle aree da Home Assistant: se cambiano, la mappa e il titolo della stanza si rifanno. */
+    private void nomi(Config c) {
+        HaClient.Reply r;
+        try {
+            r = new HaClient(c.url, c.token).post("/api/template",
+                    new org.json.JSONObject().put("template", Pianta.MODELLO_NOMI).toString());
+        } catch (JSONException e) {
+            return;
+        }
+        if (!r.ok()) {
+            // Home Assistant spento o lento: restano i nomi della pianta e si riprova tra un minuto.
+            main.post(() -> nomiChiesti = System.currentTimeMillis() - NOMI_MS + 60_000);
+            return;
+        }
+        java.util.Map<String, String> n = Pianta.nomiAree(r.body);
+        main.post(() -> {
+            if (n.isEmpty() || n.equals(Pianta.NOMI)) return;
+            Pianta.NOMI = java.util.Collections.unmodifiableMap(n);
+            ultimaFirma = "";
+            if (map != null) map.invalidate();
         });
     }
 
@@ -284,9 +314,7 @@ public class MainActivity extends Activity {
     /** Aggiorna intestazione, mappa e pannello di destra; il fuoco resta dov'era. */
     private void build() {
         clock.setText(new SimpleDateFormat("HH:mm", Locale.ITALY).format(new Date()));
-        if (!config.complete()) status.setText("Configurazione mancante");
-        else if (problem != null) status.setText(problem);
-        else status.setText(entities.isEmpty() ? "Collegamento in corso…" : "Casa collegata · si aggiorna da sola");
+        status.setText(stato());
         energia();
         stileTab(tabPrimo, piano == 0);
         stileTab(tabTerra, piano == 1);
@@ -386,7 +414,7 @@ public class MainActivity extends Activity {
         LinearLayout prima = dove;
         dove = stanzaBox;
         Pianta.Stanza s = p.stanza(stanza);
-        heading(s == null ? "Stanza" : s.nome);
+        heading(s == null ? "Stanza" : Pianta.nome(s));
         List<Ha.Entity> qui = Pianta.della(stanza, entities, config.rooms);
         if (qui.isEmpty()) nota("Nessun dispositivo collegato alla TV in questa stanza.");
         for (Ha.Entity e : qui) riga(e);
@@ -421,6 +449,13 @@ public class MainActivity extends Activity {
     }
 
     /** Dati nuovi da Home Assistant: se il pannello ha la stessa forma, scrive i valori sulle righe che ci sono. */
+    /** La riga sotto il titolo: se Home Assistant non risponde restano gli ultimi valori e si riprova da soli. */
+    private String stato() {
+        if (!config.complete()) return "Configurazione mancante";
+        if (problem != null) return entities.isEmpty() ? problem : problem + " · ultimi valori, riprovo da solo";
+        return entities.isEmpty() ? "Collegamento in corso…" : "Casa collegata · si aggiorna da sola";
+    }
+
     private void aggiorna() {
         applicaPrevisti();
         if (stanzaBox == null || !firma().equals(ultimaFirma)) {
@@ -428,7 +463,7 @@ public class MainActivity extends Activity {
             return;
         }
         clock.setText(new SimpleDateFormat("HH:mm", Locale.ITALY).format(new Date()));
-        status.setText(entities.isEmpty() ? "Collegamento in corso…" : "Casa collegata · si aggiorna da sola");
+        status.setText(stato());
         energia();
         map.mostra(Pianta.piano(piano), entities, config.rooms, stanza, ascoltoMappa());
         for (Ha.Entity e : entities) scriviRiga(e);

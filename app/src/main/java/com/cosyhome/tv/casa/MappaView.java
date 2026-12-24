@@ -247,7 +247,7 @@ final class MappaView extends View {
             float x = r.left + 12 * dp;
             float y = r.top + 24 * dp;
             peso(600);
-            String nome = s.nome;
+            String nome = Pianta.nome(s);
             float ns = 14;
             text.setLetterSpacing(0f);
             text.setTextSize(ns * dp);
@@ -255,6 +255,15 @@ final class MappaView extends View {
                 ns -= 0.5f;
                 text.setTextSize(ns * dp);
                 text.setLetterSpacing(0f);
+            }
+            if (larghezzaParola(nome) > w) {
+                // Stanza stretta: margine più piccolo e un filo di carattere in meno, così il nome entra intero.
+                x = r.left + 5 * dp;
+                w = r.width() - 8 * dp;
+                while (ns > 8 && larghezzaParola(nome) > w) {
+                    ns -= 0.5f;
+                    text.setTextSize(ns * dp);
+                }
             }
             text.setColor(corridoio ? 0x99D5C4B3 : 0xFFFFFFFF);
             text.setShadowLayer(6 * dp, 0, 0, 0xFF000000);

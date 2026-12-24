@@ -118,7 +118,7 @@ public class HaTest {
     @Test
     public void problems() {
         assertTrue(Ha.problem(401).contains("token"));
-        assertTrue(Ha.problem(0).contains("Can't reach"));
-        assertTrue(Ha.problem(404).contains("isn't"));
+        assertTrue(Ha.problem(0).contains("non risponde"));
+        assertTrue(Ha.problem(404).contains("indirizzo"));
     }
 }
