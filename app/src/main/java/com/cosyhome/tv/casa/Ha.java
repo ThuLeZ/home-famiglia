@@ -241,10 +241,10 @@ final class Ha {
 
     /** What a failed request means for the person in front of the TV. */
     static String problem(int code) {
-        if (code == 401 || code == 403) return "Home Assistant refused the access token.";
-        if (code == 404) return "That address answers, but it isn't Home Assistant's API.";
-        if (code <= 0) return "Can't reach Home Assistant at that address.";
-        return "Home Assistant answered with error " + code + ".";
+        if (code == 401 || code == 403) return "Home Assistant non accetta il token";
+        if (code == 404) return "A quell'indirizzo non risponde Home Assistant";
+        if (code <= 0) return "Home Assistant non risponde";
+        return "Home Assistant ha risposto con l'errore " + code;
     }
 
     static String number(double v) {

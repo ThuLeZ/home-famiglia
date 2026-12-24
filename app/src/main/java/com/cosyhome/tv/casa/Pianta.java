@@ -82,6 +82,8 @@ final class Pianta {
     static volatile List<Piano> PIANI = Collections.emptyList();
     /** I valori dell'energia in alto e nel riquadro della Home: id di Home Assistant, nome e ruolo. */
     static volatile List<String[]> ENERGIA = Collections.emptyList();
+    /** I nomi delle aree come li chiama Home Assistant (area → nome): vincono su quelli della pianta. */
+    static volatile Map<String, String> NOMI = Collections.emptyMap();
     static final String FILE = "pianta.json";
     /** Cresce a ogni pianta letta: chi ha conti fatti con quella vecchia li rifà. */
     static volatile int versione;
@@ -160,6 +162,31 @@ final class Pianta {
 
     private Pianta() {
     }
+
+    /** Il nome da mostrare per la stanza: quello di Home Assistant se c'è, se no quello della pianta. */
+    static String nome(Stanza s) {
+        String n = s.area == null ? null : NOMI.get(s.area);
+        return n == null || n.trim().isEmpty() ? s.nome : n.trim();
+    }
+
+    /**
+     * Le righe "area<TAB>nome" restituite dal modello {@link #MODELLO_NOMI}; le righe storte si saltano.
+     */
+    static Map<String, String> nomiAree(String testo) {
+        Map<String, String> out = new java.util.HashMap<>();
+        if (testo == null) return out;
+        for (String riga : testo.split("\n")) {
+            int t = riga.indexOf('\t');
+            if (t <= 0) continue;
+            String a = riga.substring(0, t).trim(), n = riga.substring(t + 1).trim();
+            if (!a.isEmpty() && !n.isEmpty()) out.put(a, n);
+        }
+        return out;
+    }
+
+    /** Modello per POST /api/template: un'area per riga, id e nome separati da un tab. */
+    static final String MODELLO_NOMI =
+            "{% for a in areas() %}{{ a }}\t{{ area_name(a) }}\n{% endfor %}";
 
     /** Il piano che contiene l'area, o il primo. */
     static int pianoDi(String area) {

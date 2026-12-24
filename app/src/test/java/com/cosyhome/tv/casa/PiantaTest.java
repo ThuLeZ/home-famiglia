@@ -37,6 +37,22 @@ public class PiantaTest {
     }
 
     @Test
+    public void iNomiDiHomeAssistantVinconoSuQuelliDellaPianta() {
+        Map<String, String> n = Pianta.nomiAree("ufficio\tSala lettura\nbagno\t \nriga storta\n\tsenza id\n");
+        assertEquals(1, n.size());
+        assertEquals("Sala lettura", n.get("ufficio"));
+        Pianta.Piano p = Pianta.PIANI.get(0);
+        try {
+            Pianta.NOMI = n;
+            assertEquals("Sala lettura", Pianta.nome(p.stanza("ufficio")));
+            assertEquals("senza nome in Home Assistant resta quello della pianta", "Bagno", Pianta.nome(p.stanza("bagno")));
+        } finally {
+            Pianta.NOMI = java.util.Collections.emptyMap();
+        }
+        assertEquals("Ufficio", Pianta.nome(p.stanza("ufficio")));
+    }
+
+    @Test
     public void frecceTraLeStanze() {
         Pianta.Piano p = Pianta.PIANI.get(0);
         assertEquals("camera", Pianta.vicina(p, "studio", 1, 0));
