@@ -96,12 +96,27 @@ window.vai = function (piano, nome) {
   const b = bs.find(x => testo(x) === n) || simili[0] || bs.find(x => testo(x) === 'casa');
   if (!b || attivo(b)) return true;
   b.click();
+  misuraMovimento();
   // La scheda può ignorare il tocco mentre finisce un movimento: si riprova una volta.
   const io = ++richiesta;
   setTimeout(() => { if (io === richiesta && !attivo(b)) b.click(); }, 1800);
   return true;
 };
 let richiesta = 0;
+// Fotogrammi al secondo mentre la vista va verso la stanza: è lì che si sente se la TV fatica.
+let misurando = false;
+function misuraMovimento() {
+  if (misurando) return;
+  misurando = true;
+  let n = 0; const da = performance.now();
+  (function f() {
+    n++;
+    const ora = performance.now();
+    if (ora - da < 2000) { requestAnimationFrame(f); return; }
+    misurando = false;
+    Ponte.fpsMovimento(Math.round(n * 1000 / (ora - da)));
+  })();
+}
 // Il bottone della stanza scelta è giallo.
 function attivo(b) {
   const m = getComputedStyle(b).backgroundColor.match(/\d+/g);

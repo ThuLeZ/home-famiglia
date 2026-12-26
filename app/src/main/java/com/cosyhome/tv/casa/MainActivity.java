@@ -226,6 +226,7 @@ public class MainActivity extends Activity {
             tre.riprendi();
             return;
         }
+        if (tre.inCorso()) return;
         if (!config.complete() || !tre.daProvare()) return;
         tre.avvia(config.url, config.token, new Casa3D.Esito() {
             @Override
@@ -272,6 +273,17 @@ public class MainActivity extends Activity {
         main.removeCallbacks(refresh);
         if (tre != null) tre.ferma();
         super.onPause();
+    }
+
+    @Override
+    protected void onStop() {
+        // Fuori dalla pagina la casa 3D non resta in memoria: si ricarica quando si torna.
+        if (tre != null && tre.inCorso()) {
+            tre.distruggi();
+            tre.ricomincia();
+            map.setAlpha(1f);
+        }
+        super.onStop();
     }
 
     @Override

@@ -32,7 +32,7 @@ public final class Casa3D extends FrameLayout {
     /** Larghezza della pagina 3D in punti CSS, qualunque sia il riquadro. */
     private static final int LARGHEZZA = 1000;
     /** Pixel per punto CSS del disegno 3D (sotto 1: meno lavoro per il processore grafico della TV). */
-    static final double DENSITA = 0.75;
+    static final double DENSITA = 0.5;
 
     public interface Esito {
         /** La vista 3D si vede: la mappa piatta diventa trasparente. */
@@ -60,7 +60,18 @@ public final class Casa3D extends FrameLayout {
 
     /** False se l'ultima prova di questa TV era troppo lenta e non è passato un giorno. */
     public boolean daProvare() {
-        return System.currentTimeMillis() - prefs.getLong("lenta", 0) > RIPROVA_MS;
+        return memoriaBasta(getContext()) && System.currentTimeMillis() - prefs.getLong("lenta", 0) > RIPROVA_MS;
+    }
+
+    /** Sotto questa memoria la casa 3D rallenta tutta la TV, non solo la pagina Casa (provato su una TV da 2 GB). */
+    static final long MEMORIA_MINIMA = 3L * 1024 * 1024 * 1024;
+
+    static boolean memoriaBasta(Context c) {
+        android.app.ActivityManager am = (android.app.ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE);
+        if (am == null || am.isLowRamDevice()) return false;
+        android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo();
+        am.getMemoryInfo(mi);
+        return mi.totalMem >= MEMORIA_MINIMA;
     }
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
@@ -135,6 +146,19 @@ public final class Casa3D extends FrameLayout {
         web.evaluateJavascript("window.vai && window.vai(" + piano + ",'" + n + "')", null);
     }
 
+    /** Dopo distruggi(): pronta a ricaricarsi con avvia(). */
+    public void ricomincia() {
+        pronta = false;
+        esito = null;
+        piano = -1;
+        nome = null;
+        setAlpha(0f);
+    }
+
+    public boolean inCorso() {
+        return web != null;
+    }
+
     public boolean attiva() {
         return web != null && pronta;
     }
@@ -181,7 +205,7 @@ public final class Casa3D extends FrameLayout {
             this.token = token;
         }
 
-        /** Pixel per punto CSS con cui disegnare: 0,75 basta per un riquadro guardato dal divano. */
+        /** Pixel per punto CSS con cui disegnare: 0,5 basta per un riquadro guardato dal divano. */
         @JavascriptInterface
         public double densita() {
             return DENSITA;
@@ -209,6 +233,17 @@ public final class Casa3D extends FrameLayout {
             Log.i(TAG, "fps " + f);
             prefs.edit().putInt("fps", f).apply();
             if (f < FPS_MINIMI) main.post(() -> togli("troppo lenta su questa TV (" + f + " fotogrammi al secondo)", true));
+        }
+
+        private int lenti;
+
+        /** Fotogrammi al secondo mentre la vista si sposta: due spostamenti lenti di fila e torna la mappa piatta. */
+        @JavascriptInterface
+        public void fpsMovimento(int f) {
+            Log.i(TAG, "fps movimento " + f);
+            prefs.edit().putInt("fps_movimento", f).apply();
+            lenti = f < FPS_MINIMI ? lenti + 1 : 0;
+            if (lenti >= 2) main.post(() -> togli("troppo lenta negli spostamenti (" + f + " fotogrammi al secondo)", true));
         }
 
         @JavascriptInterface
