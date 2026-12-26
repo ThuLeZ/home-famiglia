@@ -26,6 +26,9 @@ casa3d-card{display:block;height:100vh}
     if (/^casa3d-card/.test(m)) Ponte.errore(m + ' ' + String(arguments[1] || ''));
   };
 })();
+// Meno punti da disegnare: la scheda disegna a devicePixelRatio (fino a 1,25) e la TV ingrandisce.
+// Sulle TV con processore grafico debole è la differenza tra 8 e 20+ fotogrammi al secondo.
+try { Object.defineProperty(window, 'devicePixelRatio', { get: function () { return Ponte.densita(); } }); } catch (e) {}
 window.addEventListener('error', function (e) { Ponte.errore('js: ' + (e.message || e)); });
 window.addEventListener('unhandledrejection', function (e) { Ponte.errore('promessa: ' + (e.reason && e.reason.message || e.reason)); });
 </script>
@@ -117,14 +120,14 @@ document.body.append(card);
 await leggi();
 setInterval(leggi, 5000);
 
-// Pronta quando c'è il disegno; poi si misura la fluidità per 6 secondi, mentre la vista si sposta sulla stanza.
+// Pronta quando c'è il disegno; poi, a caricamento finito, si misura la fluidità per 6 secondi.
 const t0 = performance.now();
 (function aspetta() {
   const el = radice();
   const cv = el && (el.shadowRoot || el).querySelector('canvas');
   if (cv) {
     cv.addEventListener('webglcontextlost', () => Ponte.errore('webgl perso'));
-    setTimeout(misura, 500);
+    setTimeout(misura, 8000); // dopo il caricamento delle texture e il primo movimento
     Ponte.pronto();
     return;
   }

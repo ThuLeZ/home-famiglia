@@ -31,6 +31,8 @@ public final class Casa3D extends FrameLayout {
     private static final String TAG = "Casa3D";
     /** Larghezza della pagina 3D in punti CSS, qualunque sia il riquadro. */
     private static final int LARGHEZZA = 1000;
+    /** Pixel per punto CSS del disegno 3D (sotto 1: meno lavoro per il processore grafico della TV). */
+    static final double DENSITA = 0.75;
 
     public interface Esito {
         /** La vista 3D si vede: la mappa piatta diventa trasparente. */
@@ -177,6 +179,12 @@ public final class Casa3D extends FrameLayout {
 
         Ponte(String token) {
             this.token = token;
+        }
+
+        /** Pixel per punto CSS con cui disegnare: 0,75 basta per un riquadro guardato dal divano. */
+        @JavascriptInterface
+        public double densita() {
+            return DENSITA;
         }
 
         @JavascriptInterface
