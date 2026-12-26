@@ -1,0 +1,145 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<style>
+html,body{margin:0;height:100%;background:transparent;overflow:hidden}
+casa3d-card{display:block;height:100vh}
+</style></head>
+<body>
+<script>
+// Casa 3D nella pagina Casa: la scheda "casa3d-card" installata su Home Assistant (/local/casa3d/), qui solo da
+// guardare. I comandi restano nel pannello a destra della TV: callService non manda niente.
+// Sulla TV la scheda usa la strada leggera dei telefoni (texture compresse, meno pixel).
+(function () {
+  var mm = window.matchMedia.bind(window);
+  window.matchMedia = function (q) {
+    if (/pointer:\s*coarse/.test(q)) return { matches: true, media: q, addListener: function () {}, removeListener: function () {}, addEventListener: function () {}, removeEventListener: function () {} };
+    if (/hover:\s*hover/.test(q)) return { matches: false, media: q, addListener: function () {}, removeListener: function () {}, addEventListener: function () {}, removeEventListener: function () {} };
+    return mm(q);
+  };
+})();
+// La scheda segnala i suoi guasti (modello mancante, ecc.) con console.error: prima che sia pronta è un errore.
+(function () {
+  var ce = console.error.bind(console);
+  console.error = function () {
+    ce.apply(console, arguments);
+    var m = String(arguments[0] || '');
+    if (/^casa3d-card/.test(m)) Ponte.errore(m + ' ' + String(arguments[1] || ''));
+  };
+})();
+window.addEventListener('error', function (e) { Ponte.errore('js: ' + (e.message || e)); });
+window.addEventListener('unhandledrejection', function (e) { Ponte.errore('promessa: ' + (e.reason && e.reason.message || e.reason)); });
+</script>
+<script type="module">
+const token = Ponte.token();
+const base = {
+  locale: { language: 'it', number_format: 'language' }, language: 'it',
+  themes: { darkMode: true }, user: { is_admin: false },
+  callService: async () => { /* sola lettura: i comandi sono nel pannello della TV */ },
+  callWS: async () => { throw new Error('sola lettura'); },
+};
+let card = null;
+
+async function leggi() {
+  try {
+    const r = await fetch('/api/states', { headers: { Authorization: 'Bearer ' + token } });
+    if (!r.ok) return;
+    const st = {};
+    for (const x of await r.json()) st[x.entity_id] = x;
+    card.hass = { ...base, states: st };
+  } catch (e) { /* Home Assistant non risponde: restano gli ultimi stati */ }
+}
+
+function radice() { return card && card.querySelector('casa3d-card-full'); }
+function bottoni() {
+  const el = radice(); const out = [];
+  const giu = n => { for (const c of n.querySelectorAll('*')) { if (c.tagName === 'BUTTON') out.push(c); if (c.shadowRoot) giu(c.shadowRoot); } };
+  if (el) giu(el.shadowRoot || el);
+  return out;
+}
+const testo = b => b.textContent.replace(/[↑↓]/g, '').trim().toLowerCase();
+// Solo i bottoni della barra delle stanze (quella con "Casa" e il cambio di piano): le icone delle luci nel 3D
+// hanno a volte lo stesso nome di una stanza.
+function barra() {
+  const bs = bottoni();
+  const casa = bs.find(b => testo(b) === 'casa');
+  if (!casa) return [];
+  for (let n = casa.parentElement; n; n = n.parentElement) {
+    const qui = [...n.querySelectorAll('button')];
+    if (qui.some(b => testo(b) === 'primo piano' || testo(b) === 'piano terra')) return qui;
+  }
+  return [];
+}
+
+// Piano 0 = primo piano, 1 = piano terra (come le schede della TV).
+window.vai = function (piano, nome) {
+  const bs = barra(); if (!bs.length) return false;
+  const altro = piano === 0 ? 'primo piano' : 'piano terra';
+  const cambia = bs.find(b => testo(b) === altro);
+  if (cambia) {
+    // Cambio di piano: si aspetta che la scheda abbia finito di girare, poi si sceglie la stanza.
+    cambia.click();
+    const t = performance.now();
+    (function dopo() {
+      const ancora = barra().some(b => testo(b) === altro);
+      if (ancora && performance.now() - t < 5000) { setTimeout(dopo, 300); return; }
+      setTimeout(() => window.vai(piano, nome), 1200);
+    })();
+    return true;
+  }
+  const n = (nome || '').trim().toLowerCase();
+  // Nome uguale, oppure uno dentro l'altro ("Camera matrimoniale" ↔ "Matrimoniale"); se no la casa intera.
+  const simili = bs.filter(x => { const t = testo(x); return t && t !== 'casa' && n && (n.includes(t) || t.includes(n)); })
+    .sort((a, c) => testo(c).length - testo(a).length);
+  const b = bs.find(x => testo(x) === n) || simili[0] || bs.find(x => testo(x) === 'casa');
+  if (!b || attivo(b)) return true;
+  b.click();
+  // La scheda può ignorare il tocco mentre finisce un movimento: si riprova una volta.
+  const io = ++richiesta;
+  setTimeout(() => { if (io === richiesta && !attivo(b)) b.click(); }, 1800);
+  return true;
+};
+let richiesta = 0;
+// Il bottone della stanza scelta è giallo.
+function attivo(b) {
+  const m = getComputedStyle(b).backgroundColor.match(/\d+/g);
+  return !!m && +m[0] > 200 && +m[1] > 150 && +m[2] < 140 && (m[3] === undefined || +m[3] > 0);
+}
+
+try {
+  await import('/local/casa3d/casa3d-card.js');
+} catch (e) {
+  Ponte.errore('scheda non trovata su Home Assistant: ' + e.message);
+  throw e;
+}
+card = document.createElement('casa3d-card');
+card.setConfig({ altezza: window.innerHeight + 'px', casa_da: false, sfondo_dashboard: true });
+document.body.append(card);
+await leggi();
+setInterval(leggi, 5000);
+
+// Pronta quando c'è il disegno; poi si misura la fluidità per 6 secondi, mentre la vista si sposta sulla stanza.
+const t0 = performance.now();
+(function aspetta() {
+  const el = radice();
+  const cv = el && (el.shadowRoot || el).querySelector('canvas');
+  if (cv) {
+    cv.addEventListener('webglcontextlost', () => Ponte.errore('webgl perso'));
+    setTimeout(misura, 500);
+    Ponte.pronto();
+    return;
+  }
+  if (performance.now() - t0 > 60000) { Ponte.errore('la casa non si disegna'); return; }
+  setTimeout(aspetta, 300);
+})();
+
+function misura() {
+  let n = 0; const da = performance.now();
+  (function f() {
+    n++;
+    const ora = performance.now();
+    if (ora - da < 6000) { requestAnimationFrame(f); return; }
+    Ponte.fps(Math.round(n * 1000 / (ora - da)));
+  })();
+}
+</script>
+</body></html>

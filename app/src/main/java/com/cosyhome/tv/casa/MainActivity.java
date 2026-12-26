@@ -48,6 +48,8 @@ public class MainActivity extends Activity {
     private TextView tabPrimo;
     private TextView tabTerra;
     private MappaView map;
+    /** La casa 3D dietro la mappa piatta; null se tolta o non provata. */
+    private Casa3D tre;
     private Config config;
     private List<Ha.Entity> entities = new ArrayList<>();
     private String problem;
@@ -178,7 +180,16 @@ public class MainActivity extends Activity {
         left.addView(tabs);
         map = new MappaView(this);
         map.setId(View.generateViewId());
-        left.addView(map, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        FrameLayout vista = new FrameLayout(this);
+        tre = new Casa3D(this);
+        vista.addView(tre, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        vista.addView(map, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        // Con la casa 3D la mappa piatta è trasparente: l'anello attorno al riquadro dice che le frecce sono lì.
+        GradientDrawable anello = new GradientDrawable();
+        anello.setCornerRadius(px(10));
+        anello.setStroke(Math.round(2.5f * getResources().getDisplayMetrics().density), Stile.ANELLO);
+        map.setOnFocusChangeListener((v, f) -> vista.setForeground(f && map.getAlpha() == 0f ? anello : null));
+        left.addView(vista, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.63f);
         lp.rightMargin = px(18);
         body.addView(left, lp);
@@ -205,6 +216,39 @@ public class MainActivity extends Activity {
         build();
         map.requestFocus();
         if (config.complete()) main.post(refresh);
+        avviaTre();
+    }
+
+    /** La casa 3D: si prova se c'è il collegamento e la TV non l'ha rifiutata da meno di un giorno. */
+    private void avviaTre() {
+        if (tre == null) return;
+        if (tre.attiva()) {
+            tre.riprendi();
+            return;
+        }
+        if (!config.complete() || !tre.daProvare()) return;
+        tre.avvia(config.url, config.token, new Casa3D.Esito() {
+            @Override
+            public void pronta() {
+                map.setAlpha(0f);
+                if (map.isFocused()) map.getOnFocusChangeListener().onFocusChange(map, true);
+                mostraTre();
+            }
+
+            @Override
+            public void tolta(String perche) {
+                map.setAlpha(1f);
+                map.getOnFocusChangeListener().onFocusChange(map, map.isFocused());
+                tre = null;
+            }
+        });
+        mostraTre();
+    }
+
+    private void mostraTre() {
+        if (tre == null) return;
+        Pianta.Stanza s = Pianta.piano(piano).stanza(stanza);
+        tre.mostra(piano, s == null ? null : Pianta.nome(s));
     }
 
     /** Indietro dal pannello di destra torna sulla mappa; dalla mappa o dal menu chiude la pagina. */
@@ -226,12 +270,14 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         main.removeCallbacks(refresh);
+        if (tre != null) tre.ferma();
         super.onPause();
     }
 
     @Override
     protected void onDestroy() {
         net.shutdownNow();
+        if (tre != null) tre.distruggi();
         super.onDestroy();
     }
 
@@ -324,6 +370,7 @@ public class MainActivity extends Activity {
             public void selezionata(String area) {
                 // La mappa si sposta subito; il pannello della stanza si rifà quando le frecce si fermano.
                 stanza = area;
+                mostraTre();
                 main.removeCallbacks(cambioStanza);
                 main.postDelayed(cambioStanza, 160);
             }
@@ -344,6 +391,7 @@ public class MainActivity extends Activity {
             }
         };
         map.mostra(p, entities, config.rooms, stanza, mappaAscolto);
+        mostraTre();
 
         int focused = rows.indexOfChild(rows.getFocusedChild());
         View fuoco = rows.findFocus();
