@@ -23,7 +23,8 @@ public class ConfigProvider extends ContentProvider {
     public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
         String nome = uri.getLastPathSegment();
         boolean pianta = Pianta.FILE.equals(nome);
-        if (!mode.contains("w") || !(pianta || Config.PUSHED.equals(nome))) throw new FileNotFoundException(uri.toString());
+        boolean immagine = CasaImmagini.nomeValido(nome);
+        if (!mode.contains("w") || !(pianta || immagine || Config.PUSHED.equals(nome))) throw new FileNotFoundException(uri.toString());
         File dir = getContext().getExternalFilesDir(null);
         if (dir == null || (!dir.isDirectory() && !dir.mkdirs())) throw new FileNotFoundException("no files folder");
         try {
@@ -31,7 +32,8 @@ public class ConfigProvider extends ContentProvider {
                     ParcelFileDescriptor.MODE_WRITE_ONLY | ParcelFileDescriptor.MODE_CREATE | ParcelFileDescriptor.MODE_TRUNCATE,
                     new Handler(Looper.getMainLooper()),
                     e -> {
-                        if (pianta) Pianta.carica(getContext());
+                        if (immagine) CasaImmagini.prendi(getContext(), new File(dir, nome), nome);
+                        else if (pianta) Pianta.carica(getContext());
                         else Config.importPushed(getContext());
                     });
         } catch (java.io.IOException e) {
