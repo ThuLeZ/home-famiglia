@@ -1192,6 +1192,10 @@ public class HomeActivity extends Activity implements SceneView.Listener {
                     return;
                 }
                 if (!asked && Updater.dismissed(this, release.version)) return;
+                if (!asked && Updater.daSola(this)) {
+                    installUpdate(release);
+                    return;
+                }
                 offerUpdate(release);
             });
         }, "update-check").start();
@@ -1199,20 +1203,22 @@ public class HomeActivity extends Activity implements SceneView.Listener {
 
     private void offerUpdate(Updater.Release release) {
         dialog(R.string.update_title).setMessage(getString(R.string.update_message, "1." + release.version))
-                .setPositiveButton(R.string.update_now, (d, w) -> {
-                    Toast.makeText(this, R.string.update_downloading, Toast.LENGTH_LONG).show();
-                    Context app = getApplicationContext();
-                    new Thread(() -> {
-                        try {
-                            Updater.install(app, release);
-                        } catch (Exception e) {
-                            Log.w(TAG, "update: " + e);
-                            handler.post(() -> Toast.makeText(app, R.string.update_failed, Toast.LENGTH_LONG).show());
-                        }
-                    }, "update-install").start();
-                })
+                .setPositiveButton(R.string.update_now, (d, w) -> installUpdate(release))
                 .setNegativeButton(R.string.update_later, (d, w) -> Updater.dismiss(this, release.version))
                 .show();
+    }
+
+    private void installUpdate(Updater.Release release) {
+        Toast.makeText(this, R.string.update_downloading, Toast.LENGTH_LONG).show();
+        Context app = getApplicationContext();
+        new Thread(() -> {
+            try {
+                Updater.install(app, release);
+            } catch (Exception e) {
+                Log.w(TAG, "update: " + e);
+                handler.post(() -> Toast.makeText(app, R.string.update_failed, Toast.LENGTH_LONG).show());
+            }
+        }, "update-install").start();
     }
 
     // ---- the children's profile ------------------------------------------------------------------

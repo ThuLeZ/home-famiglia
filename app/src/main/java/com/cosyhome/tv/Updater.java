@@ -72,6 +72,20 @@ final class Updater {
         return System.currentTimeMillis() - prefs(ctx).getLong("checked", 0) > CHECK_EVERY_MS;
     }
 
+    /**
+     * Whether Android will take an update without an OK on screen: from Android 12, when the Home itself installed
+     * the version it is running (not adb). Then the twice-a-day check installs a new version on its own.
+     */
+    static boolean daSola(Context ctx) {
+        if (Build.VERSION.SDK_INT < 31) return false;
+        try {
+            return ctx.getPackageName().equals(ctx.getPackageManager()
+                    .getInstallSourceInfo(ctx.getPackageName()).getInstallingPackageName());
+        } catch (PackageManager.NameNotFoundException e) {
+            return false;
+        }
+    }
+
     /** Whether this version was already offered and put off, so it isn't offered at every return home. */
     static boolean dismissed(Context ctx, int version) {
         return prefs(ctx).getInt("dismissed", 0) >= version;
@@ -127,6 +141,9 @@ final class Updater {
         PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(
                 PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         params.setAppPackageName(ctx.getPackageName());
+        // Da Android 12 la Home si aggiorna senza chiedere OK, se è stata lei a installarsi l'ultima volta;
+        // se no Android chiede comunque la conferma sullo schermo (STATUS_PENDING_USER_ACTION, sotto).
+        if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
         int id = installer.createSession(params);
         try (PackageInstaller.Session session = installer.openSession(id)) {
             HttpURLConnection conn = (HttpURLConnection) new URL(release.apkUrl).openConnection();
