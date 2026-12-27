@@ -50,6 +50,8 @@ public class MainActivity extends Activity {
     private MappaView map;
     /** La casa 3D dietro la mappa piatta; null se tolta o non provata. */
     private Casa3D tre;
+    /** Le immagini della casa 3D, sulle TV che non reggono quella vera. */
+    private CasaImmagini foto;
     private Config config;
     private List<Ha.Entity> entities = new ArrayList<>();
     private String problem;
@@ -182,6 +184,8 @@ public class MainActivity extends Activity {
         map.setId(View.generateViewId());
         FrameLayout vista = new FrameLayout(this);
         tre = new Casa3D(this);
+        foto = new CasaImmagini(this);
+        vista.addView(foto, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         vista.addView(tre, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         vista.addView(map, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         // Con la casa 3D la mappa piatta è trasparente: l'anello attorno al riquadro dice che le frecce sono lì.
@@ -227,7 +231,10 @@ public class MainActivity extends Activity {
             return;
         }
         if (tre.inCorso()) return;
-        if (!config.complete() || !tre.daProvare()) return;
+        if (!config.complete() || !tre.daProvare()) {
+            usaFoto();
+            return;
+        }
         tre.avvia(config.url, config.token, new Casa3D.Esito() {
             @Override
             public void pronta() {
@@ -241,15 +248,28 @@ public class MainActivity extends Activity {
                 map.setAlpha(1f);
                 map.getOnFocusChangeListener().onFocusChange(map, map.isFocused());
                 tre = null;
+                usaFoto();
             }
         });
         mostraTre();
     }
 
+    /** Senza la casa 3D vera, le sue immagini se sono arrivate; se no resta la mappa piatta. */
+    private void usaFoto() {
+        if (foto == null || !CasaImmagini.ci(this)) {
+            if (foto != null) foto.libera();
+            return;
+        }
+        map.setAlpha(0f);
+        map.getOnFocusChangeListener().onFocusChange(map, map.isFocused());
+        mostraTre();
+    }
+
     private void mostraTre() {
-        if (tre == null) return;
         Pianta.Stanza s = Pianta.piano(piano).stanza(stanza);
-        tre.mostra(piano, s == null ? null : Pianta.nome(s));
+        String n = s == null ? null : Pianta.nome(s);
+        if (tre != null && (tre.attiva() || tre.inCorso())) tre.mostra(piano, n);
+        else if (foto != null && map.getAlpha() == 0f) foto.mostra(piano, n);
     }
 
     /** Indietro dal pannello di destra torna sulla mappa; dalla mappa o dal menu chiude la pagina. */
@@ -283,6 +303,7 @@ public class MainActivity extends Activity {
             tre.ricomincia();
             map.setAlpha(1f);
         }
+        if (foto != null) foto.libera();
         super.onStop();
     }
 
@@ -290,6 +311,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         net.shutdownNow();
         if (tre != null) tre.distruggi();
+        if (foto != null) foto.chiudi();
         super.onDestroy();
     }
 
