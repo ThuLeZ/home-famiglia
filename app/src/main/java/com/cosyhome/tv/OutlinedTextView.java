@@ -4,8 +4,10 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.text.Layout;
 import android.util.AttributeSet;
+import android.view.Gravity;
 import android.widget.TextView;
 
 /**
@@ -13,9 +15,10 @@ import android.widget.TextView;
  * another on top. Black letters edged in white read on any sky or photo, light or dark.
  *
  * <p>The border reaches half its width outside the letters. TextView clips its text to the space
- * inside its padding on the left and right, so the border is drawn here, straight from the text's
- * layout, and the view keeps that half width free as extra padding on every side: otherwise the
- * first and last letters lose the outer edge of their border.
+ * inside its padding on the left and right, and on the TVs (Android 11) its drawing kept cutting the
+ * border there even with room around it. So with a border the letters are not drawn by TextView at
+ * all: border and fill are drawn here as shapes, from one outline of the text, and the view keeps
+ * half the border's width free as extra padding on every side.
  */
 public class OutlinedTextView extends TextView {
 
@@ -24,6 +27,10 @@ public class OutlinedTextView extends TextView {
     private float weight = 0.06f;
     /** The extra padding given to the border, so it can be taken back when the border changes. */
     private int extra;
+    /** A copy of the text paint: TextView's own paint is never changed here. */
+    private final Paint brush = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path letters = new Path();
+    private final Path line = new Path();
 
     public OutlinedTextView(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -68,21 +75,29 @@ public class OutlinedTextView extends TextView {
     @Override
     protected void onDraw(Canvas canvas) {
         Layout layout = getLayout();
-        if (hasBorder() && layout != null) {
-            Paint p = getPaint();
-            int fill = p.getColor();
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeJoin(Paint.Join.ROUND);
-            p.setStrokeWidth(strokeWidth());
-            p.setColor(outline);
-            canvas.save();
-            canvas.translate(getCompoundPaddingLeft(), getExtendedPaddingTop() + verticalOffset(layout));
-            layout.draw(canvas);
-            canvas.restore();
-            p.setStyle(Paint.Style.FILL);
-            p.setColor(fill);
+        if (!hasBorder() || layout == null) {
+            super.onDraw(canvas);
+            return;
         }
-        super.onDraw(canvas);
+        brush.set(getPaint());
+        CharSequence text = layout.getText();
+        letters.reset();
+        for (int i = 0; i < layout.getLineCount(); i++) {
+            String s = text.subSequence(layout.getLineStart(i), layout.getLineEnd(i)).toString();
+            brush.getTextPath(s, 0, s.length(), layout.getLineLeft(i), layout.getLineBaseline(i), line);
+            letters.addPath(line);
+        }
+        canvas.save();
+        canvas.translate(getCompoundPaddingLeft(), getExtendedPaddingTop() + verticalOffset(layout));
+        brush.setStyle(Paint.Style.STROKE);
+        brush.setStrokeJoin(Paint.Join.ROUND);
+        brush.setStrokeWidth(strokeWidth());
+        brush.setColor(outline);
+        canvas.drawPath(letters, brush);
+        brush.setStyle(Paint.Style.FILL);
+        brush.setColor(getCurrentTextColor());
+        canvas.drawPath(letters, brush);
+        canvas.restore();
     }
 
     /** Where TextView puts the text inside its box when the view is taller than the text. */
@@ -90,9 +105,9 @@ public class OutlinedTextView extends TextView {
         int box = getMeasuredHeight() - getExtendedPaddingTop() - getExtendedPaddingBottom();
         int text = layout.getHeight();
         if (text >= box) return 0;
-        int g = getGravity() & android.view.Gravity.VERTICAL_GRAVITY_MASK;
-        if (g == android.view.Gravity.BOTTOM) return box - text;
-        if (g == android.view.Gravity.CENTER_VERTICAL) return (box - text) / 2;
+        int g = getGravity() & Gravity.VERTICAL_GRAVITY_MASK;
+        if (g == Gravity.BOTTOM) return box - text;
+        if (g == Gravity.CENTER_VERTICAL) return (box - text) / 2;
         return 0;
     }
 }
