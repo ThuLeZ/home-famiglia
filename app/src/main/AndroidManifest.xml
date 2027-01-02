@@ -7,6 +7,8 @@
 
     <!-- Weather for the clock (Open-Meteo, no account). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- "Chiudi le app": stops the apps left open behind the Home. Granted at install, no prompt. -->
+    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
     <!-- What you were watching: the system's Watch Next table. Granted over ADB. -->
     <uses-permission android:name="android.permission.READ_TV_LISTINGS" />
     <!-- Which streaming apps you used lately, for the ones that publish no titles. Granted over ADB. -->

@@ -86,6 +86,10 @@ public class PreviewTest {
         ((View) ((java.util.List<?>) chips.get(c.get())).get(0)).requestFocus();
         shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
         save(c.get().getWindow().getDecorView(), "home-row-chips");
+        // "Chiudi le app", second along the chips.
+        ((View) ((java.util.List<?>) chips.get(c.get())).get(1)).requestFocus();
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1));
+        save(c.get().getWindow().getDecorView(), "home-chiudi-app");
         c.pause().stop().destroy();
     }
 
