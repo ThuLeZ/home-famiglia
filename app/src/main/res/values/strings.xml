@@ -18,6 +18,10 @@
     <string name="row_recent">Ultimi contenuti</string>
     <string name="row_home">Casa</string>
     <string name="chip_all_apps">Tutte le app</string>
+    <string name="chip_close_apps">Chiudi le app</string>
+    <string name="close_apps_working">Chiudo le app aperte…</string>
+    <string name="close_apps_done">App aperte chiuse</string>
+    <string name="close_apps_done_freed">App aperte chiuse · liberati %1$d MB</string>
     <string name="sunrise">Alba %1$s</string>
     <string name="sunset">Tramonto %1$s</string>
     <string name="casa_message">Messaggio di famiglia</string>

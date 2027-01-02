@@ -779,6 +779,71 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         dock.requestFocus();
     }
 
+    /** The "Chiudi le app" chip's icon colour at rest: a soft red, so it reads as a stop. */
+    private static final int CLOSE_RED = 0xFFE8806E;
+
+    /**
+     * Closes every app left open behind the Home, to free the TV's memory. The Home is in front when the
+     * chip is pressed, so every other app is in the background, where Android lets a launcher stop it
+     * (KILL_BACKGROUND_PROCESSES). Philips' own TV services and Android's are left alone: the tuner,
+     * Ambilight and the remote depend on them. An app playing music in the background keeps playing.
+     */
+    private void closeAllApps() {
+        final android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+        final Context app = getApplicationContext();
+        Toast.makeText(this, R.string.close_apps_working, Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            android.app.ActivityManager.MemoryInfo before = new android.app.ActivityManager.MemoryInfo();
+            am.getMemoryInfo(before);
+            int closed = 0;
+            for (String pkg : closablePackages(app)) {
+                try {
+                    am.killBackgroundProcesses(pkg);
+                    closed++;
+                } catch (RuntimeException ignored) {
+                    // One app refusing must not stop the others.
+                }
+            }
+            // Memory comes back as the processes go: give them a moment before measuring.
+            try {
+                Thread.sleep(1200);
+            } catch (InterruptedException ignored) {
+            }
+            android.app.ActivityManager.MemoryInfo after = new android.app.ActivityManager.MemoryInfo();
+            am.getMemoryInfo(after);
+            long freedMb = Math.max(0, (after.availMem - before.availMem) / (1024 * 1024));
+            final String msg = freedMb >= 10
+                    ? getString(R.string.close_apps_done_freed, freedMb)
+                    : getString(R.string.close_apps_done);
+            final int count = closed;
+            handler.post(() -> Toast.makeText(app, count > 0 ? msg : getString(R.string.close_apps_done),
+                    Toast.LENGTH_LONG).show());
+        }, "chiudi-app").start();
+    }
+
+    /** Every app the family can open from a TV's app list, minus the Home itself and the system's parts. */
+    static java.util.Set<String> closablePackages(Context c) {
+        android.content.pm.PackageManager pm = c.getPackageManager();
+        java.util.Set<String> pkgs = new java.util.TreeSet<>();
+        for (String category : new String[]{Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER}) {
+            Intent i = new Intent(Intent.ACTION_MAIN).addCategory(category);
+            for (android.content.pm.ResolveInfo ri : pm.queryIntentActivities(i, 0)) {
+                String pkg = ri.activityInfo.packageName;
+                if (isClosable(pkg, c.getPackageName())) pkgs.add(pkg);
+            }
+        }
+        return pkgs;
+    }
+
+    static boolean isClosable(String pkg, String self) {
+        return !pkg.equals(self)
+                && !pkg.startsWith("org.droidtv.")      // Philips: TV channels, Ambilight, sources, settings
+                && !pkg.startsWith("com.philips.")
+                && !pkg.startsWith("com.tpvision.")
+                && !pkg.startsWith("com.android.")
+                && !pkg.equals("android");
+    }
+
     /** Under the rows: everything else, and the way to change the rows themselves. */
     private void addActionChips() {
         LinearLayout bar = new LinearLayout(this);
@@ -789,19 +854,19 @@ public class HomeActivity extends Activity implements SceneView.Listener {
         View ambilightButton = findViewById(R.id.ambilight);
         boolean ambilight = ambilightButton.getVisibility() == View.VISIBLE;
         int[] labels = ambilight
-                ? new int[]{R.string.chip_all_apps, R.string.customize, R.string.ambilight, R.string.settings}
-                : new int[]{R.string.chip_all_apps, R.string.customize, R.string.settings};
+                ? new int[]{R.string.chip_all_apps, R.string.chip_close_apps, R.string.customize, R.string.ambilight, R.string.settings}
+                : new int[]{R.string.chip_all_apps, R.string.chip_close_apps, R.string.customize, R.string.settings};
         int[] icons = ambilight
-                ? new int[]{R.drawable.ic_apps, R.drawable.ic_tune, R.drawable.ic_ambilight, R.drawable.ic_settings}
-                : new int[]{R.drawable.ic_apps, R.drawable.ic_tune, R.drawable.ic_settings};
+                ? new int[]{R.drawable.ic_apps, R.drawable.ic_close_apps, R.drawable.ic_tune, R.drawable.ic_ambilight, R.drawable.ic_settings}
+                : new int[]{R.drawable.ic_apps, R.drawable.ic_close_apps, R.drawable.ic_tune, R.drawable.ic_settings};
         // Each icon in its own colour at rest, as in the design; dark on the white chip when focused.
         int[] tints = ambilight
-                ? new int[]{CasaCard.AMBER, CasaCard.SAND, CasaCard.AMBER, Tile.CARD_SUBTEXT}
-                : new int[]{CasaCard.AMBER, CasaCard.SAND, Tile.CARD_SUBTEXT};
+                ? new int[]{CasaCard.AMBER, CLOSE_RED, CasaCard.SAND, CasaCard.AMBER, Tile.CARD_SUBTEXT}
+                : new int[]{CasaCard.AMBER, CLOSE_RED, CasaCard.SAND, Tile.CARD_SUBTEXT};
         View settingsButton = findViewById(R.id.settings);
         Runnable[] actions = ambilight
-                ? new Runnable[]{this::openApps, this::openCustomize, ambilightButton::performClick, settingsButton::performClick}
-                : new Runnable[]{this::openApps, this::openCustomize, settingsButton::performClick};
+                ? new Runnable[]{this::openApps, this::closeAllApps, this::openCustomize, ambilightButton::performClick, settingsButton::performClick}
+                : new Runnable[]{this::openApps, this::closeAllApps, this::openCustomize, settingsButton::performClick};
         for (int i = 0; i < labels.length; i++) {
             TextView chip = new TextView(this, null, 0, R.style.Chip);
             chip.setText(labels[i]);
